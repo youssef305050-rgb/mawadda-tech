@@ -20,7 +20,15 @@
         "family": "تقليدي"
       },
       "avatar": "/uploads/MW-1101_1796303993877.jpg",
-      "isVip": true
+      "isVip": true,
+      "dailyChats": {
+        "date": "2026-12-03",
+        "targets": [
+          45,
+          17,
+          71
+        ]
+      }
     }
   ],
   "directMessages": {},

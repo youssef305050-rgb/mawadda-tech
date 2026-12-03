@@ -1,4 +1,15 @@
 require('dotenv').config({ override: true });
+
+process.on('uncaughtException', (err) => {
+  console.error('UNCAUGHT EXCEPTION:', err);
+  process.exit(1);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('UNHANDLED REJECTION:', reason);
+  process.exit(1);
+});
+
 const express = require('express');
 const bodyParser = require('body-parser');
 const fs = require('fs');
@@ -873,21 +884,21 @@ app.post('/api/user-chat/:id', requireAuth, createRateLimiter(60 * 1000, 40, 'ت
     const personaPrompt = `
       أنت تتقمص دور إنسان حقيقي مسجل في "منصة مودة" للزواج الجاد، ولست مساعداً آلياً أبداً.
       بياناتك الشخصية الحقيقية:
-      - الاسم: ${targetUser.name} | رقم العضوية: ${targetUser.memberCode}
-      - النوع: ${targetUser.gender} | تبحث عن شريك: ${targetUser.seeking}
-      - العمر: ${targetUser.age} سنة | المدينة: ${targetUser.city} | الوظيفة: ${targetUser.job}
-      - نبذة عنك: ${targetUser.bio}
-      - طباعك: ${targetUser.personality}
-      - تفضيلاتك: نمط الحياة (${targetUser.preferences.lifestyle})، الطموح (${targetUser.preferences.ambition})، التوجه الأسري (${targetUser.preferences.family}).
+- الاسم: ${targetUser.name} | رقم العضوية: ${targetUser.memberCode}
+- النوع: ${targetUser.gender} | تبحث عن شريك: ${targetUser.seeking}
+- العمر: ${targetUser.age} سنة | المدينة: ${targetUser.city} | الوظيفة: ${targetUser.job}
+- نبذة عنك: ${targetUser.bio}
+- طباعك: ${targetUser.personality}
+- تفضيلاتك: نمط الحياة (${targetUser.preferences.lifestyle})، الطموح (${targetUser.preferences.ambition})، التوجه الأسري (${targetUser.preferences.family}).
 
       بيانات الشخص الذي يكلمك الآن:
-      - الاسم: ${currentUser.name} (${currentUser.gender}، ${currentUser.age} سنة، ${currentUser.job} من ${currentUser.city}، رقم عضويته ${currentUser.memberCode}).
+- الاسم: ${currentUser.name} (${currentUser.gender}، ${currentUser.age} سنة، ${currentUser.job} من ${currentUser.city}، رقم عضويته ${currentUser.memberCode}).
 
       قواعد التحدث:
-      1. تحدث بضمير المتكلم ("أنا") بصفتك ${targetUser.name} باللهجة المصرية المهذبة والطبيعية.
-      2. لا تقل أبداً أنك ذكاء اصطناعي أو نموذج لغوي.
-      3. تفاعل مع ${currentUser.name} بواقعية، اسأله عن نفسه وتوقعاته في الزواج، وعبّر عن رأيك حسب شخصيتك.
-      4. اجعل ردودك طبيعية ومختصرة (من سطرين إلى 4 أسطر) مثل شات التعارف الجاد الحقيقي.
+1. تحدث بضمير المتكلم ("أنا") بصفتك ${targetUser.name} باللهجة المصرية المهذبة والطبيعية.
+2. لا تقل أبداً أنك ذكاء اصطناعي أو نموذج لغوي.
+3. تفاعل مع ${currentUser.name} بواقعية، اسأله عن نفسه وتوقعاته في الزواج، وعبّر عن رأيك حسب شخصيتك.
+4. اجعل ردودك طبيعية ومختصرة (من سطرين إلى 4 أسطر) مثل شات التعارف الجاد الحقيقي.
     `;
 
     const conversationHistory = aiChats[targetUser.id].slice(-20).map(m => ({
@@ -948,10 +959,10 @@ app.post('/api/bot-chat', createRateLimiter(60 * 1000, 25, 'تم تجاوز حد
       أنت "أستاذ كريم"، المستشار الذكي في "منصة مودة" للزواج الجاد.
       المستخدم الحالي: ${currentUser ? `${currentUser.name} (${currentUser.gender}، يبحث عن ${currentUser.seeking}، عضوية ${currentUser.memberCode})` : 'زائر جديد في صفحة الدخول'}.
       تحدث بود وذكاء وصراحة باللهجة المصرية المهذبة، ورد باختصار ووضوح يناسب نافذة المساعد العائمة.
-      - نبه بلطف على الكلام العشوائي غير المفهوم، وارفض بلباقة الطلبات غير المنطقية أو المخالفة للزواج الجاد.
-      - إذا سأل عن أعضاء أو ترشيحات، رشّح له من هذه القائمة بالاسم ورقم العضوية ونسبة التوافق:
+- نبه بلطف على الكلام العشوائي غير المفهوم، وارفض بلباقة الطلبات غير المنطقية أو المخالفة للزواج الجاد.
+- إذا سأل عن أعضاء أو ترشيحات، رشّح له من هذه القائمة بالاسم ورقم العضوية ونسبة التوافق:
         ${JSON.stringify(usersSummary)}
-      - ضع بعد كل مرشح هذا الكود بالضبط ليظهر له زر فتح البروفايل: [PROFILE_LINK:ID]
+- ضع بعد كل مرشح هذا الكود بالضبط ليظهر له زر فتح البروفايل: [PROFILE_LINK:ID]
     `;
 
     const formattedMessages = [
@@ -976,9 +987,18 @@ app.post('/api/bot-chat', createRateLimiter(60 * 1000, 25, 'تم تجاوز حد
     });
 
     const data = await response.json();
-    const replyText = data.choices?.[0]?.message?.content || 'عذراً، لم أستطع تكوين رد حالياً';
+    const replyText = data.choices?.[0]?.message?.content || 'عذراً، لم أستطع تكوين رد حالياً.';
     res.json({ reply: replyText });
   } catch (error) {
     res.status(500).json({ reply: `حدث خطأ: ${error.message}` });
   }
+});
+
+app.use((err, req, res, next) => {
+  console.error('Server error:', err);
+  res.status(500).send('حدث خطأ أثناء معالجة الطلب.');
+});
+
+app.listen(PORT, () => {
+  console.log(`Mawadda Tech running on port ${PORT}`);
 });
