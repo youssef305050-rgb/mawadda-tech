@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>صندوق الرسائل الواردة - منصة مودة</title>
   <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .conversation-card { background: #fff; }
+    .conversation-card.unread { background: #fdf2f8; }
+  </style>
 </head>
 <body>
   <header class="navbar">
@@ -47,7 +51,7 @@
       <% } else { %>
         <div style="display:flex; flex-direction:column; gap:12px;">
           <% conversations.forEach(c => { %>
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:16px; border-radius:14px; border:1px solid var(--border); background:<%= c.unread ? '#fdf2f8' : '#fff' %>;">
+            <div class="conversation-card <%= c.unread ? 'unread' : '' %>" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:16px; border-radius:14px; border:1px solid var(--border);">
               <div>
                 <div style="display:flex; align-items:center; gap:8px;">
                   <strong style="font-size:1.05rem; color:var(--secondary);"><%= c.otherUser.name %></strong>

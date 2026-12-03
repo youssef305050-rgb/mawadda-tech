@@ -976,7 +976,9 @@ app.post('/api/bot-chat', createRateLimiter(60 * 1000, 25, 'تم تجاوز حد
     });
 
     const data = await response.json();
-    const replyText = data.choices?.[0]?.message?.content || 'عذراً، لم أستطع تكوين رد حالياً.';
+    const replyText = data.choices?.[0]?.message?.content || 'عذراً، لم أستطع تكوين رد حالياً';
     res.json({ reply: replyText });
   } catch (error) {
     res.status(500).json({ reply: `حدث خطأ: ${error.message}` });
+  }
+});
