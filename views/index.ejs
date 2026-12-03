@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منصة مودة - الرئيسية</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav>
+    <h1>منصة مودة للزواج الذكي</h1>
+    <div class="nav-actions">
+      <span class="user-badge">مرحباً: <%= currentUser.name %></span>
+      <a href="/register" class="btn-primary">تسجيل حسابك واختبار التوافق</a>
+    </div>
+  </nav>
+
+  <main>
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="ابحث بالاسم أو المدينة..." onkeyup="filterUsers()">
+      <select id="genderFilter" onchange="filterUsers()">
+        <option value="all">الكل (ذكور وإناث)</option>
+        <option value="ذكر">ذكور فقط</option>
+        <option value="أنثى">إناث فقط</option>
+      </select>
+    </div>
+
+    <h2>الترشيحات الذكية المتوافقة معك</h2>
+    <div class="cards" id="cardsContainer">
+      <% users.forEach(user => { %>
+        <div class="card" data-gender="<%= user.gender %>" data-name="<%= user.name %> <%= user.city %>">
+          <div class="card-header">
+            <h3><%= user.name %> (<%= user.age %> سنة)</h3>
+            <span class="match-badge">نسبة التوافق: <%= user.matchScore %>%</span>
+          </div>
+          <p class="meta"><strong>النوع:</strong> <%= user.gender %> | <strong>المدينة:</strong> <%= user.city %></p>
+          <p class="bio"><%= user.bio %></p>
+          <div class="card-actions">
+            <a href="/chat/<%= user.id %>" class="btn-chat">بدء محادثة تعارف 💬</a>
+            <button class="btn-like" onclick="this.innerText='تم إرسال الاهتمام ❤️'; this.disabled=true;">إبداء اهتمام 🤝</button>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  </main>
+
+  <script>
+    function filterUsers() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const gender = document.getElementById('genderFilter').value;
+      const cards = document.querySelectorAll('.card');
+
+      cards.forEach(card => {
+        const cardGender = card.getAttribute('data-gender');
+        const cardText = card.getAttribute('data-name').toLowerCase();
+        const matchesGender = (gender === 'all' || cardGender === gender);
+        const matchesSearch = cardText.includes(search);
+        card.style.display = (matchesGender && matchesSearch) ? 'block' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>

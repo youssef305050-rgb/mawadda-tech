@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>محادثة مع <%= targetUser.name %></title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav>
+    <h1>محادثة تعارف آمنة 🔒</h1>
+    <a href="/" class="btn-secondary">العودة للترشيحات</a>
+  </nav>
+
+  <main>
+    <div class="chat-box">
+      <div class="chat-header">
+        <h3><%= targetUser.name %> (<%= targetUser.age %> سنة - <%= targetUser.city %>)</h3>
+        <span class="safe-tag">مراقب بمعايير الخصوصية والجدية</span>
+      </div>
+
+      <div class="messages-list">
+        <% messages.forEach(msg => { %>
+          <div class="message <%= msg.sender === currentUser.name ? 'my-msg' : 'their-msg' %>">
+            <strong><%= msg.sender %>:</strong>
+            <p><%= msg.text %></p>
+          </div>
+        <% }) %>
+      </div>
+
+      <form action="/chat/<%= targetUser.id %>" method="POST" class="chat-input-form">
+        <input type="text" name="message" placeholder="اكتب رسالتك هنا بكل احترام ووضوح..." required autocomplete="off">
+        <button type="submit">إرسال ➤</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
