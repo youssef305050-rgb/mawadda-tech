@@ -1,0 +1,16 @@
+{
+  "name": "mawadda-tech",
+  "version": "1.0.0",
+  "description": "منصة مودة للزواج الذكي",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@google/genai": "^0.1.1",
+    "body-parser": "^1.20.2",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2"
+  }
+}

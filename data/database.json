@@ -1,0 +1,33 @@
+{
+  "registeredUsers": [
+    {
+      "id": 101,
+      "memberCode": "MW-1101",
+      "passwordHash": "63640264849a87c90356129d99ea165e37aa5fabc1fea46906df1a7ca50db492",
+      "verified": true,
+      "isRealUser": true,
+      "name": "يوسف سمير",
+      "age": 22,
+      "gender": "ذكر",
+      "seeking": "أنثى",
+      "city": "الشرقية - منيا القمح",
+      "job": "مهندس",
+      "bio": "عضو حقيقي موثق، أبحث عن شريك حياة جاد لبناء أسرة مستقرة.",
+      "personality": "عضو حقيقي مسجل في المنصة يبحث عن التوافق والاستقرار.",
+      "preferences": {
+        "lifestyle": "هادئ",
+        "ambition": "عالي",
+        "family": "تقليدي"
+      },
+      "avatar": "/uploads/MW-1101_1796303993877.jpg",
+      "isVip": true
+    }
+  ],
+  "directMessages": {},
+  "userOverrides": {
+    "101": {
+      "isVip": false
+    }
+  },
+  "vipRequests": []
+}

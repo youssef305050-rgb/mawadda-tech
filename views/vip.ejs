@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>باقات العضوية المميزة VIP - منصة مودة</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="brand">
+      <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="64" height="64" rx="16" fill="url(#vipLogo)"/>
+        <path d="M26 22C20.5 22 16 26.5 16 32C16 37.5 20.5 42 26 42C29.2 42 32 40.5 33.8 38.1C32 36.4 31 34.3 31 32C31 29.7 32 27.6 33.8 25.9C32 23.5 29.2 22 26 22Z" stroke="white" stroke-width="3"/>
+        <path d="M38 22C43.5 22 48 26.5 48 32C48 37.5 43.5 42 38 42C34.8 42 32 40.5 30.2 38.1C32 36.4 33 34.3 33 32C33 29.7 32 27.6 30.2 25.9C32 23.5 34.8 22 38 22Z" stroke="#FDE68A" stroke-width="3"/>
+        <circle cx="32" cy="32" r="2.8" fill="#FDE68A"/>
+        <defs>
+          <linearGradient id="vipLogo" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#2D5A4C"/>
+            <stop offset="1" stop-color="#B7883E"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="brand-text">
+        <h1>مودة تك</h1>
+        <span>الاشتراك وتأكيد التحويل VIP</span>
+      </div>
+    </a>
+    <div class="nav-actions">
+      <a href="/quiz" class="btn btn-outline">🧠 اختبار التوافق</a>
+      <a href="/" class="btn btn-outline">◀ العودة للأعضاء</a>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:980px;">
+    <div style="text-align:center; margin-bottom:24px;">
+      <span class="member-id-badge">دفع إلكتروني مباشر • اتصالات كاش / محافظ مصر 💳</span>
+      <h2 style="font-size:1.7rem; color:var(--primary); margin-top:8px;">باقات العضوية في منصة مودة تك</h2>
+      <p style="color:var(--muted);">حوّل قيمة الباقة على محفظة <strong>اتصالات كاش: <%= walletNumber %></strong> وارفع صورة الإيصال ليتم فحصها بالذكاء الاصطناعي وإرسالها للأدمن.</p>
+    </div>
+
+    <% if (submitted) { %>
+      <div style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:14px 18px; border-radius:14px; margin-bottom:20px; font-weight:800;">
+        ✅ تم فحص صورة التحويل بالذكاء الاصطناعي وإرسال إشعار لصفحة الأدمن لمنحك عضوية <strong>VIP 👑</strong> فور المراجعة.
+      </div>
+    <% } %>
+
+    <% if (errorMsg) { %>
+      <div style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; padding:14px 18px; border-radius:14px; margin-bottom:20px; font-weight:700;">
+        ⚠️ <%= errorMsg %>
+      </div>
+    <% } %>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:22px; margin-bottom:28px;">
+      <!-- الباقة المجانية -->
+      <div class="profile-box" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <span class="member-id-badge">الباقة الأساسية</span>
+          <h3 style="font-size:1.35rem; margin:10px 0 4px;">العضوية المجانية</h3>
+          <div style="font-size:1.75rem; font-weight:800; color:var(--secondary); margin-bottom:14px;">0 ج.م <small style="font-size:0.85rem; color:var(--muted);">/ شهرياً</small></div>
+          <ul style="list-style:none; display:flex; flex-direction:column; gap:9px; font-size:0.9rem; margin-bottom:20px;">
+            <li>✅ ملف شخصي موثق برقم عضوية</li>
+            <li>✅ اختبار التوافق الذكي (6 محاور)</li>
+            <li>✅ بدء <strong>3 محادثات</strong> يومياً كحد أقصى (استخدمت <%= usedToday %>/3 اليوم)</li>
+            <li style="color:var(--muted);">❌ بدون أولوية في البحث</li>
+          </ul>
+        </div>
+        <button class="btn btn-outline" disabled style="width:100%; padding:12px;">
+          <%= currentUser.isVip ? 'باقتك السابقة' : 'باقتك الحالية ✓' %>
+        </button>
+      </div>
+
+      <!-- باقة VIP المدفوعة -->
+      <div class="profile-box" style="border:2px solid var(--accent); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <span class="match-pill" style="background:#fef3c7; color:#92400e;">باقة VIP المدفوعة 👑</span>
+          <h3 style="font-size:1.35rem; margin:10px 0 4px; color:var(--primary);">عضوية مودة VIP</h3>
+          <div style="font-size:1.75rem; font-weight:800; color:var(--accent); margin-bottom:14px;">199 ج.م <small style="font-size:0.85rem; color:var(--muted);">/ شهرياً</small></div>
+          <ul style="list-style:none; display:flex; flex-direction:column; gap:9px; font-size:0.9rem; margin-bottom:16px;">
+            <li>👑 محادثات غير محدودة يومياً</li>
+            <li>👑 أولوية الظهور في مقدمة البحث</li>
+            <li>👑 معرفة عدد زوار ملفك الشخصي</li>
+            <li>📲 التحويل على رقم محفظة: <strong><%= walletNumber %></strong> (اتصالات كاش / أي محفظة)</li>
+          </ul>
+
+          <% if (!currentUser.isVip) { %>
+            <form id="vipReceiptForm" action="/vip/submit-receipt" method="POST" style="display:flex; flex-direction:column; gap:10px; background:#faf8f3; padding:12px; border-radius:12px; border:1px solid var(--border);">
+              <label style="font-size:0.82rem; font-weight:700;">رقم المحفظة المحوِّل منها:</label>
+              <input type="text" name="senderPhone" placeholder="مثال: 011xxxxxxxx" required>
+
+              <label style="font-size:0.82rem; font-weight:700;">صورة إيصال التحويل (فحص ذكي تلقائي):</label>
+              <input type="file" accept="image/*" onchange="prepareReceiptImage(event)" required>
+              <input type="hidden" name="amount" value="199">
+              <input type="hidden" name="receiptBase64" id="receiptBase64">
+              <div id="receiptPreviewBox" style="font-size:0.8rem; color:var(--primary); font-weight:700;"></div>
+
+              <button type="submit" id="submitVipBtn" class="btn btn-video" style="width:100%; padding:12px; font-size:0.95rem;">
+                فحص الإيصال وإرسال للأدمن 🚀
+              </button>
+            </form>
+          <% } %>
+        </div>
+
+        <% if (currentUser.isVip) { %>
+          <button class="btn btn-video" disabled style="width:100%; padding:13px; font-size:1rem; margin-top:12px;">
+            حسابك مفعل حالياً كعضو VIP 👑
+          </button>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (myRequests && myRequests.length > 0) { %>
+      <div class="profile-box">
+        <h3 style="color:var(--primary); margin-bottom:12px;">📄 سجل طلبات تحويل VIP الخاصة بك</h3>
+        <% myRequests.forEach(r => { %>
+          <div style="padding:10px 14px; border:1px solid var(--border); border-radius:12px; margin-bottom:8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.88rem;">
+            <div>
+              <strong>المبلغ: <%= r.amount %> ج.م</strong> • محفظة المرسل: <%= r.senderPhone %> • التاريخ: <%= r.createdAt %>
+              <div style="color:var(--muted); font-size:0.8rem;">الذكاء الاصطناعي (ثقة <%= r.aiConfidence %>%): <%= r.aiNote %></div>
+            </div>
+            <div>
+              <% if (r.status === 'approved') { %>
+                <span class="match-pill">تمت الموافقة ومنح VIP ✓</span>
+              <% } else if (r.status === 'rejected') { %>
+                <span style="background:#fef2f2; color:#dc2626; padding:3px 10px; border-radius:999px; font-weight:700;">مرفوض</span>
+              <% } else { %>
+                <span class="seeking-tag" style="margin-bottom:0;">قيد مراجعة الأدمن ⏳</span>
+              <% } %>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </main>
+
+  <script>
+    function prepareReceiptImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxDim = 900;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxDim) {
+            h *= maxDim / w;
+            w = maxDim;
+          } else if (h >= w && h > maxDim) {
+            w *= maxDim / h;
+            h = maxDim;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          document.getElementById('receiptBase64').value = canvas.toDataURL('image/jpeg', 0.85);
+          document.getElementById('receiptPreviewBox').textContent = '✓ تم تجهيز صورة الإيصال جاهزة للفحص والإرسال';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('vipReceiptForm')?.addEventListener('submit', function(e) {
+      if (!document.getElementById('receiptBase64').value) {
+        e.preventDefault();
+        alert('يرجى انتظار تحميل صورة الإيصال أو اختيار صورة صالحة.');
+        return;
+      }
+      const btn = document.getElementById('submitVipBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ جاري فحص الإيصال بالذكاء الاصطناعي وإرسال الإشعار...';
+    });
+  </script>
+
+  <%- include('partials/widgets') %>
+</body>
+</html>

@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تسجيل الدخول وإنشاء الحساب - منصة مودة</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div class="brand">
+          <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="64" height="64" rx="16" fill="url(#mawaddaGrad)"/>
+            <path d="M32 48C32 48 15 37.5 15 25.5C15 20.25 19.25 16 24.5 16C27.6 16 30.35 17.5 32 19.8C33.65 17.5 36.4 16 39.5 16C44.75 16 49 20.25 49 25.5C49 37.5 32 48 32 48Z" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="32" cy="28" r="3.5" fill="#FDE68A"/>
+            <defs>
+              <linearGradient id="mawaddaGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#7C2D4A"/>
+                <stop offset="1" stop-color="#D97706"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="brand-text">
+            <h1>مودة تك | Mawadda</h1>
+            <span>منصة الزواج الذكي والتوافق الأسري</span>
+          </div>
+        </div>
+
+        <button type="button" onclick="openVideoTour()" class="btn btn-video">▶ شاهد فيديو شرح الموقع</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#f1f5f9; padding:6px; border-radius:12px; margin-bottom:16px;">
+        <button type="button" id="tabRegisterBtn" onclick="switchAuthTab('register')" class="btn btn-primary">إنشاء حساب جديد (لأول مرة)</button>
+        <button type="button" id="tabSigninBtn" onclick="switchAuthTab('signin')" class="btn btn-outline">تسجيل الدخول لحسابي</button>
+      </div>
+
+      <% if (typeof errorMsg !== 'undefined' && errorMsg) { %>
+        <div style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; padding:10px 14px; border-radius:10px; margin-bottom:12px; font-size:0.88rem; font-weight:700;">
+          ⚠️ <%= errorMsg %>
+        </div>
+      <% } %>
+
+      <div id="alreadyRegisteredBox" style="display:none; background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:14px; border-radius:12px; margin-bottom:14px; font-size:0.9rem;">
+        <strong>🔒 تم اكتشاف عضوية مسجلة مسبقاً على هذا الجهاز:</strong>
+        <p id="savedMemberText" style="margin:6px 0 10px;"></p>
+        <button type="button" onclick="switchAuthTab('signin')" class="btn btn-primary" style="padding:7px 14px; font-size:0.85rem;">الانتقال لتسجيل الدخول بالرقم السري</button>
+      </div>
+
+      <!-- نموذج 1: إنشاء حساب جديد لأول مرة -->
+      <div id="registerSection">
+        <h2 style="font-size:1.25rem; color:var(--secondary);">إنشاء ملفك الشخصي (مرة واحدة فقط)</h2>
+        <p style="color:var(--muted); font-size:0.88rem;">أدخل اسمك الحقيقي، صورتك الشخصية، ورقماً سرياً لحماية حسابك.</p>
+
+        <form action="/login" method="POST" class="form-grid" onsubmit="return validateRegistrationForm()">
+          <!-- رفع ومعاينة الصورة الشخصية -->
+          <div class="form-group full" style="display:flex; align-items:center; gap:14px; background:#f8fafc; padding:12px; border-radius:12px; border:1px dashed var(--border);">
+            <img id="avatarPreview" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'><rect width='64' height='64' rx='32' fill='%23e2e8f0'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' font-size='26' fill='%2364748b'>👤</text></svg>" alt="معاينة الصورة" style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:2px solid var(--primary);">
+            <div style="flex:1;">
+              <label style="display:block; margin-bottom:4px;">الصورة الشخصية (اختياري)</label>
+              <input type="file" id="avatarFileInput" accept="image/*" onchange="handleAvatarUpload(event)" style="padding:6px; font-size:0.85rem; background:#fff;">
+              <input type="hidden" name="avatarBase64" id="avatarBase64Input">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>الاسم الكامل (ثنائي على الأقل) *</label>
+            <input type="text" name="name" id="fullNameInput" required autocomplete="off">
+            <small id="nameErrorHint" style="color:#dc2626; display:none; font-size:0.78rem; font-weight:700;">
+              يرجى إدخال اسم حقيقي ثنائي على الأقل بدون أرقام أو حروف مفردة.
+            </small>
+          </div>
+
+          <div class="form-group">
+            <label>الرقم السري (Password) *</label>
+            <input type="password" name="password" id="regPasswordInput" minlength="4" placeholder="4 أحرف أو أرقام على الأقل" required>
+          </div>
+
+          <div class="form-group">
+            <label>العمر *</label>
+            <input type="number" name="age" min="18" max="75" value="25" required>
+          </div>
+
+          <div class="form-group">
+            <label>المؤهل أو الوظيفة *</label>
+            <input type="text" name="job" placeholder="اكتب مؤهلك أو وظيفتك" required>
+          </div>
+
+          <div class="form-group">
+            <label>النوع (أنت) *</label>
+            <select name="gender" required>
+              <option value="ذكر">ذكر</option>
+              <option value="أنثى">أنثى</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>الشريك المطلوب (تبحث عن) *</label>
+            <select name="seeking" required>
+              <option value="أنثى">أنثى</option>
+              <option value="ذكر">ذكر</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>المحافظة *</label>
+            <select name="governorate" id="governorateSelect" onchange="updateCities()" required>
+              <option value="">-- اختر المحافظة --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>المدينة / المركز *</label>
+            <select name="cityName" id="citySelect" required disabled>
+              <option value="">-- اختر المحافظة أولاً --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>نمط الحياة المفضل</label>
+            <select name="lifestyle">
+              <option value="هادئ">هادئ ومستقر</option>
+              <option value="متوازن">متوازن</option>
+              <option value="نشيط">نشيط واجتماعي</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>مستوى الطموح المهني</label>
+            <select name="ambition">
+              <option value="عالي">عالي</option>
+              <option value="متوسط">متوسط</option>
+            </select>
+          </div>
+
+          <div class="form-group full">
+            <label>التوجه الأسري</label>
+            <select name="family">
+              <option value="تقليدي">تقليدي ويلتزم بالأصول</option>
+              <option value="مرن">مرن وتشاركي</option>
+            </select>
+          </div>
+
+          <div class="form-group full">
+            <label>نبذة مختصرة عنك وعن شريك حياتك</label>
+            <textarea name="bio" rows="2" placeholder="اكتب سطرين يعبران عن شخصيتك وهدفك من الزواج..."></textarea>
+          </div>
+
+          <div class="form-group full" style="margin-top:6px;">
+            <button type="submit" id="registerSubmitBtn" class="btn btn-primary" style="width:100%; padding:13px; font-size:1rem;">
+              إنشاء حسابي ودخول المنصة 🚀
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- نموذج 2: تسجيل الدخول بالاسم أو رقم العضوية + الرقم السري -->
+      <div id="signinSection" style="display:none;">
+        <h2 style="font-size:1.25rem; color:var(--secondary);">تسجيل الدخول إلى حسابك</h2>
+        <p style="color:var(--muted); font-size:0.88rem;">أدخل اسمك المسجل أو رقم عضويتك (مثل MW-1101) والرقم السري لمتابعة رسائلك.</p>
+
+        <form action="/signin" method="POST" class="form-grid" style="margin-top:16px;">
+          <div class="form-group full">
+            <label>الاسم المسجل أو رقم العضوية *</label>
+            <input type="text" name="identifier" id="signinIdentifierInput" required>
+          </div>
+
+          <div class="form-group full">
+            <label>الرقم السري *</label>
+            <input type="password" name="password" required>
+          </div>
+
+          <div class="form-group full" style="margin-top:8px;">
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:13px; font-size:1rem;">
+              دخول المنصة 🔓
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ضغط وتحويل الصورة الشخصية للمعاينة والحفظ
+    function handleAvatarUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxSize = 320;
+          let w = img.width;
+          let h = img.height;
+          if (w > h) {
+            if (w > maxSize) { h *= maxSize / w; w = maxSize; }
+          } else {
+            if (h > maxSize) { w *= maxSize / h; h = maxSize; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/jpeg', 0.82);
+          document.getElementById('avatarPreview').src = compressed;
+          document.getElementById('avatarBase64Input').value = compressed;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function switchAuthTab(tab) {
+      const regSec = document.getElementById('registerSection');
+      const sigSec = document.getElementById('signinSection');
+      const regBtn = document.getElementById('tabRegisterBtn');
+      const sigBtn = document.getElementById('tabSigninBtn');
+
+      if (tab === 'signin') {
+        regSec.style.display = 'none';
+        sigSec.style.display = 'block';
+        sigBtn.className = 'btn btn-primary';
+        regBtn.className = 'btn btn-outline';
+      } else {
+        regSec.style.display = 'block';
+        sigSec.style.display = 'none';
+        regBtn.className = 'btn btn-primary';
+        sigBtn.className = 'btn btn-outline';
+      }
+    }
+
+    const savedDeviceAccount = localStorage.getItem('mawadda_registered_account');
+    if (savedDeviceAccount) {
+      try {
+        const parsed = JSON.parse(savedDeviceAccount);
+        document.getElementById('alreadyRegisteredBox').style.display = 'block';
+        document.getElementById('savedMemberText').innerText = `الاسم: ${parsed.name} | رقم العضوية: ${parsed.memberCode}`;
+        document.getElementById('signinIdentifierInput').value = parsed.memberCode;
+        document.getElementById('registerSubmitBtn').disabled = true;
+        document.getElementById('registerSubmitBtn').innerText = 'تم التسجيل مسبقاً على هذا الجهاز 🔒';
+      } catch (e) {}
+    }
+
+    function isValidRealName(rawName) {
+      const cleaned = rawName.trim().replace(/\s+/g, ' ');
+      const words = cleaned.split(' ');
+      if (words.length < 2) return false;
+      const lettersOnlyRegex = /^[\u0621-\u064Aa-zA-Z]{2,}$/;
+      for (const w of words) {
+        if (!lettersOnlyRegex.test(w)) return false;
+        if (/^(.)\1+$/.test(w)) return false;
+      }
+      return true;
+    }
+
+    function validateRegistrationForm() {
+      if (localStorage.getItem('mawadda_registered_account')) {
+        alert('لا يمكنك إنشاء أكثر من حساب على هذا الجهاز.');
+        switchAuthTab('signin');
+        return false;
+      }
+
+      const nameInput = document.getElementById('fullNameInput');
+      const hint = document.getElementById('nameErrorHint');
+      if (!isValidRealName(nameInput.value)) {
+        hint.style.display = 'block';
+        nameInput.style.borderColor = '#dc2626';
+        nameInput.focus();
+        return false;
+      }
+      hint.style.display = 'none';
+      nameInput.style.borderColor = '';
+      return true;
+    }
+
+    const egyptLocations = {
+      "القاهرة": ["مدينة نصر", "مصر الجديدة", "المعادي", "التجمع الخامس", "الشروق", "بدر", "الرحاب", "مدينتي", "حلوان", "شبرا", "عين شمس", "المطرية", "الزيتون", "المرج", "السلام", "المقطم", "الزمالك", "وسط البلد", "الدرب الأحمر", "السيدة زينب", "مصر القديمة", "دار السلام", "البساتين", "طرة", "15 مايو", "الوايلي", "حدائق القبة", "العباسية"],
+      "الجيزة": ["الدقي", "المهندسين", "العجوزة", "6 أكتوبر", "الشيخ زايد", "حدائق الأهرام", "الهرم", "فيصل", "إمبابة", "الوراق", "بولاق الدكرور", "العمرانية", "الحوامدية", "البدرشين", "العياط", "الصف", "أطفيح", "أوسيم", "كرداسة", "منشأة القناطر", "الواحات البحرية"],
+      "الإسكندرية": ["سموحة", "سيدي جابر", "المنتزه", "المندرة", "العصافرة", "ميامي", "سيدي بشر", "لوران", "جليم", "ستانلي", "رشدي", "كفر عبده", "محرم بك", "العطارين", "المنشية", "بحري", "العجمي", "الدخيلة", "العامرية", "برج العرب"],
+      "الشرقية": ["الزقازيق", "العاشر من رمضان", "منيا القمح", "بلبيس", "فاقوس", "أبو حماد", "أبو كبير", "ههيا", "ديرب نجم", "الحسينية", "كفر صقر", "أولاد صقر", "الإبراهيمية", "مشتول السوق", "القنايات", "القرين", "الصالحية الجديدة", "صان الحجر", "منشأة أبو عمر"],
+      "الدقهلية": ["المنصورة", "طلخا", "ميت غمر", "السنبلاوين", "بلقاس", "دكرنس", "أجا", "شربين", "المنزلة", "المطرية", "الجمالية", "منية النصر", "ميت سلسيل", "بني عبيد", "تمي الأمديد", "نبروه", "جمصة", "محلة دمنة"],
+      "القليوبية": ["بنها", "العبور", "شبرا الخيمة", "قليوب", "القناطر الخيرية", "الخانكة", "الخصوص", "طوخ", "قها", "كفر شكر", "شبين القناطر"],
+      "الغربية": ["طنطا", "المحلة الكبرى", "كفر الزيات", "زفتى", "السنطة", "بسيون", "قطور", "سمنود"],
+      "المنوفية": ["شبين الكوم", "السادات", "منوف", "أشمون", "الباجور", "قويسنا", "بركة السبع", "تلا", "الشهداء", "سرس الليان"],
+      "البحيرة": ["دمنهور", "كفر الدوار", "إيتاي البارود", "كوم حمادة", "أبو المطامير", "أبو حمص", "رشيد", "إدكو", "الدلنجات", "حوش عيسى", "شبراخيت", "الرحمانية", "المحمودية", "وادي النطرون", "بدر", "النوبارية الجديدة"],
+      "كفر الشيخ": ["كفر الشيخ", "دسوق", "فوه", "مطوبس", "بيلا", "الحامول", "بلطيم", "سيدي سالم", "قلين", "الرياض", "برج البرلس"],
+      "دمياط": ["دمياط", "دمياط الجديدة", "رأس البر", "فارسكور", "الزرقا", "كفر سعد", "كفر البطيخ", "عزبة البرج", "ميت أبو غالب", "السرو"],
+      "بورسعيد": ["حي الشرق", "حي العرب", "حي المناخ", "حي الضواحي", "حي الزهور", "حي الجنوب", "حي الغرب", "بورفؤاد"],
+      "الإسماعيلية": ["الإسماعيلية", "فايد", "القنطرة شرق", "القنطرة غرب", "التل الكبير", "أبو صوير", "القصاصين"],
+      "السويس": ["حي السويس", "حي الأربعين", "حي عتاقة", "حي الجناين", "حي فيصل", "العين السخنة"],
+      "الفيوم": ["الفيوم", "الفيوم الجديدة", "سنورس", "إطسا", "طامية", "أبشواي", "يوسف الصديق"],
+      "بني سويف": ["بني سويف", "بني سويف الجديدة", "الواسطى", "ناصر", "إهناسيا", "ببا", "سمسطا", "الفشن"],
+      "المنيا": ["المنيا", "المنيا الجديدة", "ملوي", "سمالوط", "بني مزار", "مغاغة", "مطاي", "أبو قرقاص", "دير مواس", "العدوة"],
+      "أسيوط": ["أسيوط", "أسيوط الجديدة", "ديروط", "القوصية", "منفلوط", "أبو تيج", "صدفا", "الغنايم", "ساحل سليم", "البداري", "أبنوب", "الفتح"],
+      "سوهاج": ["سوهاج", "سوهاج الجديدة", "أخميم", "جرجا", "طهطا", "طما", "المراغة", "جهينة", "البلينا", "دار السلام", "المنشأة", "ساقلتة", "العسيرات"],
+      "قنا": ["قنا", "قنا الجديدة", "نجع حمادي", "دشنا", "قوص", "نقادة", "قفط", "أبو تشت", "الوقف", "فرشوط"],
+      "الأقصر": ["الأقصر", "الأقصر الجديدة", "طيبة الجديدة", "إسنا", "أرمنت", "القرنة", "البياضية", "الزينية", "الطود"],
+      "أسوان": ["أسوان", "أسوان الجديدة", "كوم أمبو", "إدفو", "دراو", "نصر النوبة", "أبو سمبل", "كلابشة", "السباعية", "البصيلية"],
+      "البحر الأحمر": ["الغردقة", "رأس غارب", "سفاجا", "القصير", "مرسى علم", "الشلاتين", "حلايب"],
+      "مطروح": ["مرسى مطروح", "العلمين", "العلمين الجديدة", "الحمام", "الضبعة", "النجيلة", "سيدي براني", "السلوم", "سيوة"],
+      "الوادي الجديد": ["الخارجة", "الداخلة", "الفرافرة", "باريس", "بلاط"],
+      "شمال سيناء": ["العريش", "الشيخ زويد", "رفح", "بئر العبد", "الحسنة", "نخل"],
+      "جنوب سيناء": ["طور سيناء", "شرم الشيخ", "دهب", "نويبع", "طابا", "سانت كاترين", "أبو رديس", "أبو زنيمة", "رأس سدر"]
+    };
+
+    const govSelect = document.getElementById('governorateSelect');
+    const citySelect = document.getElementById('citySelect');
+
+    Object.keys(egyptLocations).forEach(gov => {
+      const opt = document.createElement('option');
+      opt.value = gov;
+      opt.textContent = gov;
+      govSelect.appendChild(opt);
+    });
+
+    function updateCities() {
+      const selectedGov = govSelect.value;
+      citySelect.innerHTML = '';
+
+      if (!selectedGov || !egyptLocations[selectedGov]) {
+        citySelect.disabled = true;
+        citySelect.innerHTML = '<option value="">-- اختر المحافظة أولاً --</option>';
+        return;
+      }
+
+      citySelect.disabled = false;
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = `-- اختر المدينة / المركز في ${selectedGov} --`;
+      citySelect.appendChild(defaultOpt);
+
+      egyptLocations[selectedGov].forEach(city => {
+        const opt = document.createElement('option');
+        opt.value = city;
+        opt.textContent = city;
+        citySelect.appendChild(opt);
+      });
+    }
+  </script>
+
+  <%- include('partials/widgets') %>
+</body>
+</html>

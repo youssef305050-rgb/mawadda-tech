@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منصة مودة للزواج الذكي</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="brand">
+      <!-- اللوجو العصري الجديد (هلالان متداخلان مع نجمة) -->
+      <svg width="44" height="44" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="64" height="64" rx="16" fill="url(#mawaddaModernGrad)"/>
+        <path d="M26 22C20.5 22 16 26.5 16 32C16 37.5 20.5 42 26 42C29.2 42 32 40.5 33.8 38.1C32 36.4 31 34.3 31 32C31 29.7 32 27.6 33.8 25.9C32 23.5 29.2 22 26 22Z" stroke="white" stroke-width="3"/>
+        <path d="M38 22C43.5 22 48 26.5 48 32C48 37.5 43.5 42 38 42C34.8 42 32 40.5 30.2 38.1C32 36.4 33 34.3 33 32C33 29.7 32 27.6 30.2 25.9C32 23.5 34.8 22 38 22Z" stroke="#FDE68A" stroke-width="3"/>
+        <circle cx="32" cy="32" r="2.8" fill="#FDE68A"/>
+        <defs>
+          <linearGradient id="mawaddaModernGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#2D5A4C"/>
+            <stop offset="1" stop-color="#B7883E"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="brand-text">
+        <h1>مودة تك</h1>
+        <span>Mawadda Smart Match</span>
+      </div>
+    </a>
+
+    <div class="nav-actions">
+      <button onclick="openVideoTour()" class="btn btn-video">▶ فيديو شرح الموقع</button>
+      <a href="/quiz" class="btn btn-outline">🧠 اختبار التوافق</a>
+      <a href="/vip" class="btn btn-outline">👑 باقات VIP</a>
+      <a href="/inbox" class="btn btn-outline" style="position:relative;">
+        📥 رسائلي
+        <% if (inboxCount > 0) { %>
+          <span style="background:#dc2626; color:#fff; border-radius:999px; padding:1px 7px; font-size:0.75rem; margin-right:4px;"><%= inboxCount %></span>
+        <% } %>
+      </a>
+      <a href="/profile/<%= currentUser.id %>" class="user-pill" style="display:inline-flex; align-items:center; gap:8px; padding:4px 12px 4px 6px;">
+        <% if (currentUser.avatar) { %>
+          <img src="<%= currentUser.avatar %>" alt="صورتي" style="width:32px; height:32px; border-radius:50%; object-fit:cover; border:2px solid var(--primary);">
+        <% } else { %>
+          <span style="width:32px; height:32px; border-radius:50%; background:var(--primary); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-weight:bold;">
+            <%= currentUser.name.charAt(0) %>
+          </span>
+        <% } %>
+        <span><%= currentUser.name %> (<%= currentUser.memberCode %>) <% if (currentUser.isVip) { %>👑<% } %></span>
+      </a>
+      <a href="/admin" class="btn btn-outline" title="لوحة الإدارة">🛡️</a>
+      <a href="/logout" class="btn btn-outline">خروج</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-banner">
+      <div>
+        <h2>أهلاً بك يا <%= currentUser.name %> في منصة مودة <%= currentUser.isVip ? '👑 VIP' : '' %></h2>
+        <p>رقم عضويتك: <strong><%= currentUser.memberCode %></strong> | زار ملفك الشخصي: <strong><%= currentUser.profileViews %> عضو</strong> | أجب على اختبار التوافق لرفع دقة الترشيحات.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="/quiz" class="btn" style="background:#fff; color:var(--primary);">🧠 اختبار التوافق الذكي</a>
+        <a href="/vip" class="btn" style="background:#fef3c7; color:#92400e;">👑 ترقية VIP</a>
+      </div>
+    </section>
+
+    <!-- شريط البحث والفلترة المتقدم (الاسم + النوع + المحافظة + نطاق العمر + الترتيب) -->
+    <div class="filter-panel" style="grid-template-columns: 2fr 1fr 1fr 0.8fr 0.8fr 1.1fr;">
+      <input type="text" id="searchInput" placeholder="ابحث بالاسم، MW-...، أو الوظيفة..." onkeyup="filterUsers()">
+      <select id="genderFilter" onchange="filterUsers()">
+        <option value="all">الكل (ذكور وإناث)</option>
+        <option value="أنثى" <%= currentUser.seeking === 'أنثى' ? 'selected' : '' %>>إناث فقط</option>
+        <option value="ذكر" <%= currentUser.seeking === 'ذكر' ? 'selected' : '' %>>ذكور فقط</option>
+      </select>
+      <select id="govFilter" onchange="filterUsers()">
+        <option value="all">كل المحافظات</option>
+        <% governorates.forEach(gov => { %>
+          <option value="<%= gov %>"><%= gov %></option>
+        <% }) %>
+      </select>
+      <input type="number" id="minAgeInput" placeholder="من عمر" min="18" max="75" onchange="filterUsers()" onkeyup="filterUsers()">
+      <input type="number" id="maxAgeInput" placeholder="إلى عمر" min="18" max="75" onchange="filterUsers()" onkeyup="filterUsers()">
+      <select id="sortFilter" onchange="sortCards()">
+        <option value="vip_match">الترتيب: VIP والأعلى توافقاً</option>
+        <option value="match">الأعلى توافقاً فقط</option>
+        <option value="real">المسجلون حديثاً أولاً</option>
+        <option value="id">رقم العضوية</option>
+      </select>
+    </div>
+
+    <div class="cards-grid" id="usersContainer">
+      <% users.forEach(user => { %>
+        <article class="member-card"
+          data-name="<%= user.name %>"
+          data-code="<%= user.memberCode %>"
+          data-city="<%= user.city %>"
+          data-gov="<%= user.governorate %>"
+          data-age="<%= user.age %>"
+          data-job="<%= user.job %>"
+          data-gender="<%= user.gender %>"
+          data-match="<%= user.matchScore %>"
+          data-vip="<%= user.isVip ? '1' : '0' %>"
+          data-real="<%= user.isRealUser ? '1' : '0' %>"
+          data-id="<%= user.id %>">
+
+          <div>
+            <div class="card-top">
+              <span class="member-id-badge">
+                <%= user.memberCode %>
+                <% if (user.verified) { %>
+                  <span style="color:#0284c7; font-weight:800;" title="حساب موثق">✓</span>
+                <% } %>
+                <% if (user.isVip) { %>
+                  <span style="background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:4px; margin-right:4px; font-size:0.7rem;">VIP 👑</span>
+                <% } %>
+              </span>
+              <span class="match-pill">نسبة التوافق: <%= user.matchScore %>%</span>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
+              <% if (user.avatar) { %>
+                <img src="<%= user.avatar %>" alt="<%= user.name %>" style="width:54px; height:54px; border-radius:50%; object-fit:cover; border:2px solid var(--primary); flex-shrink:0;">
+              <% } else { %>
+                <div style="width:54px; height:54px; border-radius:50%; background:linear-gradient(135deg, #2D5A4C, #B7883E); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.3rem; font-weight:800; flex-shrink:0;">
+                  <%= user.name.charAt(0) %>
+                </div>
+              <% } %>
+              <div>
+                <h3 class="member-name" style="margin-bottom:2px;"><%= user.name %> (<%= user.age %> سنة)</h3>
+                <div class="member-meta" style="margin-bottom:0;">💼 <%= user.job %> • 📍 <%= user.city %></div>
+              </div>
+            </div>
+
+            <div style="background:#f2f7f4; color:var(--primary); font-size:0.79rem; padding:6px 10px; border-radius:8px; margin-bottom:8px; font-weight:700;">
+              💡 <%= user.matchSummary %>
+            </div>
+
+            <p class="member-bio"><%= user.bio %></p>
+
+            <div class="tags-row">
+              <span>نمط الحياة: <%= user.preferences.lifestyle %></span>
+              <span>الطموح: <%= user.preferences.ambition %></span>
+              <span>الأسرة: <%= user.preferences.family %></span>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a href="/profile/<%= user.id %>" class="btn btn-outline">الملف الشخصي 👤</a>
+            <a href="/chat/<%= user.id %>" class="btn btn-primary">محادثة شات 💬</a>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  </main>
+
+  <script>
+    localStorage.setItem('mawadda_registered_account', JSON.stringify({
+      name: "<%= currentUser.name %>",
+      memberCode: "<%= currentUser.memberCode %>"
+    }));
+
+    function filterUsers() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const gender = document.getElementById('genderFilter').value;
+      const gov = document.getElementById('govFilter').value;
+      const minAge = parseInt(document.getElementById('minAgeInput').value, 10) || 18;
+      const maxAge = parseInt(document.getElementById('maxAgeInput').value, 10) || 99;
+      const cards = document.querySelectorAll('.member-card');
+
+      cards.forEach(card => {
+        const text = (
+          card.dataset.name + ' ' +
+          card.dataset.code + ' ' +
+          card.dataset.city + ' ' +
+          card.dataset.job
+        ).toLowerCase();
+
+        const age = Number(card.dataset.age);
+        const matchGender = (gender === 'all' || card.dataset.gender === gender);
+        const matchGov = (gov === 'all' || card.dataset.gov === gov);
+        const matchAge = (age >= minAge && age <= maxAge);
+        const matchQuery = text.includes(q);
+
+        card.style.display = (matchGender && matchGov && matchAge && matchQuery) ? 'flex' : 'none';
+      });
+    }
+
+    function sortCards() {
+      const mode = document.getElementById('sortFilter').value;
+      const container = document.getElementById('usersContainer');
+      const cards = Array.from(container.children);
+
+      cards.sort((a, b) => {
+        if (mode === 'vip_match') {
+          if (Number(b.dataset.vip) !== Number(a.dataset.vip)) {
+            return Number(b.dataset.vip) - Number(a.dataset.vip);
+          }
+          return Number(b.dataset.match) - Number(a.dataset.match);
+        }
+        if (mode === 'real') return Number(b.dataset.real) - Number(a.dataset.real);
+        if (mode === 'match') return Number(b.dataset.match) - Number(a.dataset.match);
+        return Number(a.dataset.id) - Number(b.dataset.id);
+      });
+
+      cards.forEach(c => container.appendChild(c));
+    }
+
+    filterUsers();
+    sortCards();
+  </script>
+
+  <%- include('partials/widgets') %>
+</body>
+</html>

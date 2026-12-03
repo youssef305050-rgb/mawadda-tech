@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منصة مودة - اختبار التوافق والتسجيل</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav>
+    <h1>منصة مودة للزواج الذكي</h1>
+    <a href="/" class="btn-secondary">العودة للرئيسية</a>
+  </nav>
+
+  <main>
+    <h2>إنشاء ملفك الشخصي واختبار التوافق الذكي</h2>
+    <form action="/register" method="POST" class="register-form">
+      <input type="text" name="name" placeholder="الاسم بالكامل" required>
+      <input type="number" name="age" placeholder="العمر" required>
+      <input type="text" name="city" placeholder="المدينة (مثال: العاشر من رمضان)" required>
+      <select name="gender" required>
+        <option value="ذكر">ذكر</option>
+        <option value="أنثى">أنثى</option>
+      </select>
+
+      <label><strong>1. نمط الحياة المفضل لديك:</strong></label>
+      <select name="lifestyle">
+        <option value="هادئ">هادئ ومنظم</option>
+        <option value="متوازن">متوازن بين العمل والاجتماعيات</option>
+      </select>
+
+      <label><strong>2. مستوى الطموح المهني والدراسي:</strong></label>
+      <select name="ambition">
+        <option value="عالي">عالي جداً ومستمر</option>
+        <option value="متوسط">مستقر ومتوسط</option>
+      </select>
+
+      <label><strong>3. الرؤية الأسرية:</strong></label>
+      <select name="family">
+        <option value="تقليدي">أسرة تقليدية مترابطة</option>
+        <option value="مرن">أسلوب مرن ومشترك</option>
+      </select>
+
+      <textarea name="bio" placeholder="اكتب نبذة مختصرة عنك ومواصفات شريك الحياة..." rows="3" required></textarea>
+      <button type="submit">حفظ البيانات وحساب نسب التوافق</button>
+    </form>
+  </main>
+</body>
+</html>

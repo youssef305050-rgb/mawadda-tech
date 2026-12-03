@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>محادثة مع <%= targetUser.name %> - منصة مودة</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="brand">
+      <svg width="38" height="38" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="64" height="64" rx="16" fill="url(#chatGrad)"/>
+        <path d="M32 48C32 48 15 37.5 15 25.5C15 20.25 19.25 16 24.5 16C27.6 16 30.35 17.5 32 19.8C33.65 17.5 36.4 16 39.5 16C44.75 16 49 20.25 49 25.5C49 37.5 32 48 32 48Z" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="32" cy="28" r="3.5" fill="#FDE68A"/>
+        <defs>
+          <linearGradient id="chatGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#7C2D4A"/>
+            <stop offset="1" stop-color="#D97706"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="brand-text">
+        <h1>مودة تك</h1>
+        <span>تواصل آمن ومباشر</span>
+      </div>
+    </a>
+
+    <div class="nav-actions">
+      <a href="/inbox" class="btn btn-outline">📥 رسائلي</a>
+      <a href="/profile/<%= targetUser.id %>" class="btn btn-outline">ملف العضو 👤</a>
+      <a href="/" class="btn btn-outline">الرئيسية</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="chat-container">
+      <div class="chat-top-bar">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <% if (targetUser.avatar) { %>
+            <img src="<%= targetUser.avatar %>" alt="<%= targetUser.name %>" style="width:46px; height:46px; border-radius:50%; object-fit:cover; border:2px solid var(--primary);">
+          <% } else { %>
+            <div style="width:46px; height:46px; border-radius:50%; background:linear-gradient(135deg, #7C2D4A, #D97706); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.15rem; font-weight:800;">
+              <%= targetUser.name.charAt(0) %>
+            </div>
+          <% } %>
+          <div>
+            <h3 style="color:var(--primary);"><%= targetUser.name %> (<%= targetUser.memberCode %>)</h3>
+            <small style="color:var(--muted);"><%= targetUser.job %> • <%= targetUser.city %> • نسبة التوافق: <%= matchScore %>%</small>
+          </div>
+        </div>
+        <span class="match-pill"><%= targetUser.isRealUser ? 'عضو حقيقي مسجل ✓' : 'متصل الآن ●' %></span>
+      </div>
+
+      <div class="messages-area" id="chatMessages">
+        <% messages.forEach(msg => { %>
+          <div class="msg-bubble <%= msg.sender === currentUser.name ? 'msg-mine' : 'msg-theirs' %>">
+            <strong style="display:block; font-size:0.78rem; opacity:0.85; margin-bottom:2px;"><%= msg.sender %></strong>
+            <span><%= msg.text %></span>
+          </div>
+        <% }) %>
+      </div>
+
+      <form class="chat-form" onsubmit="sendMessage(event)">
+        <input type="text" id="msgInput" placeholder="اكتب رسالتك إلى <%= targetUser.name %>..." required autocomplete="off">
+        <button type="submit" id="sendBtn" class="btn btn-primary">إرسال ➤</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const targetId = "<%= targetUser.id %>";
+    const targetName = "<%= targetUser.name %>";
+    const currentUserName = "<%= currentUser.name %>";
+    const isRealUser = "<%= targetUser.isRealUser ? 'true' : 'false' %>" === "true";
+    const box = document.getElementById('chatMessages');
+    box.scrollTop = box.scrollHeight;
+
+    async function sendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('msgInput');
+      const btn = document.getElementById('sendBtn');
+      const text = input.value.trim();
+      if (!text) return;
+
+      appendMessage(currentUserName, text, 'msg-mine');
+      input.value = '';
+      btn.disabled = true;
+      btn.innerText = isRealUser ? 'جاري الإرسال...' : 'يكتب...';
+
+      try {
+        const res = await fetch(`/api/user-chat/${targetId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        if (!data.isDirectRealUser && data.reply) {
+          appendMessage(targetName, data.reply, 'msg-theirs');
+        }
+      } catch {
+        appendMessage(targetName, 'حدث خطأ في الاتصال، حاول مرة أخرى.', 'msg-theirs');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'إرسال ➤';
+      }
+    }
+
+    function appendMessage(sender, text, cls) {
+      const div = document.createElement('div');
+      div.className = `msg-bubble ${cls}`;
+      div.innerHTML = `<strong style="display:block; font-size:0.78rem; opacity:0.85; margin-bottom:2px;">${sender}</strong><span>${text.replace(/\n/g, '<br>')}</span>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    if (isRealUser) {
+      let lastCount = Number("<%= messages.length %>");
+      setInterval(async () => {
+        try {
+          const res = await fetch(`/api/direct-messages/${targetId}`);
+          const data = await res.json();
+          if (data.messages && data.messages.length > lastCount) {
+            box.innerHTML = '';
+            data.messages.forEach(m => {
+              appendMessage(m.sender, m.text, m.sender === currentUserName ? 'msg-mine' : 'msg-theirs');
+            });
+            lastCount = data.messages.length;
+          }
+        } catch (e) {}
+      }, 3000);
+    }
+  </script>
+
+  <%- include('partials/widgets') %>
+</body>
+</html>
