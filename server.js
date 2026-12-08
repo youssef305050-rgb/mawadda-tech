@@ -20,13 +20,12 @@ const initialUsers = require('./usersData');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ADMIN_SECRET = process.env.ADMIN_PASSWORD || '##ASUSF16';
+const SESSION_SECRET = process.env.SESSION_SECRET || `${ADMIN_SECRET}-mawadda-session-key`;
 const VODAFONE_ETISALAT_WALLET = '01151142575';
 
-// إخفاء رأس Express الافتراضي وتفعيل إعدادات البروكسي الآمن للاستضافة
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// رؤوس أمان HTTP الأساسية دون كسر عمل الواجهة الحالية
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -34,7 +33,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// حماية Rate Limiting بسيطة وموثوقة ضد إغراق الطلبات وتخمين كلمات السر
 const rateBuckets = new Map();
 function createRateLimiter(windowMs, maxRequests, messageAr) {
   return (req, res, next) => {
@@ -62,11 +60,11 @@ app.use(bodyParser.urlencoded({ extended: true, limit: '6mb' }));
 app.use(express.static('public'));
 app.set('view engine', 'ejs');
 
-const DATA_DIR = path.join(__dirname, 'data');
+// يدعم ربط Railway Volume عبر متغير DATA_DIR أو مجلد data المحلي
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'database.json');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
-// قبول صور حقيقية آمنة فقط (jpeg, png, webp) وتجنب SVG لتفادي مخاطر XSS
 function saveAvatarFromBase64(base64Data) {
   if (!base64Data || typeof base64Data !== 'string') return null;
   const match = base64Data.match(/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i);
@@ -75,14 +73,12 @@ function saveAvatarFromBase64(base64Data) {
   return base64Data;
 }
 
-// تشفير كلمة السر باستخدام scrypt مع Salt عشوائي
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
   return `${salt}:${derived}`;
 }
 
-// مقارنة آمنة لكلمة السر تدعم الصيغة الجديدة scrypt وصيغة SHA-256 القديمة
 function verifyPassword(password, storedHash) {
   if (!storedHash || typeof storedHash !== 'string') return false;
   const rawPass = String(password);
@@ -102,6 +98,24 @@ function verifyPassword(password, storedHash) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// توقيع الكوكي لمنع انتحال العضويات من المتصفح
+function signMemberCode(memberCode) {
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(String(memberCode)).digest('hex').slice(0, 24);
+  return `${memberCode}.${sig}`;
+}
+
+function verifySignedMemberCode(cookieVal) {
+  if (!cookieVal || typeof cookieVal !== 'string') return null;
+  if (!cookieVal.includes('.')) return null;
+  const [code, sig] = cookieVal.split('.');
+  if (!code || !sig) return null;
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(code).digest('hex').slice(0, 24);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  return code;
+}
+
 function getCookieOptions(maxAgeSeconds) {
   const isHttps = process.env.NODE_ENV === 'production' || Boolean(process.env.RAILWAY_ENVIRONMENT);
   const parts = ['Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAgeSeconds}`];
@@ -118,24 +132,25 @@ function loadDatabase() {
         registeredUsers: parsed.registeredUsers || [],
         directMessages: parsed.directMessages || {},
         userOverrides: parsed.userOverrides || {},
-        vipRequests: parsed.vipRequests || []
+        vipRequests: parsed.vipRequests || [],
+        userReports: parsed.userReports || []
       };
     } catch (e) {
       console.error('Error reading DB:', e);
     }
   }
-  return { registeredUsers: [], directMessages: {}, userOverrides: {}, vipRequests: [] };
+  return { registeredUsers: [], directMessages: {}, userOverrides: {}, vipRequests: [], userReports: [] };
 }
 
 function saveDatabase() {
   fs.writeFileSync(
     DB_FILE,
-    JSON.stringify({ registeredUsers, directMessages, userOverrides, vipRequests }, null, 2),
+    JSON.stringify({ registeredUsers, directMessages, userOverrides, vipRequests, userReports }, null, 2),
     'utf8'
   );
 }
 
-let { registeredUsers, directMessages, userOverrides, vipRequests } = loadDatabase();
+let { registeredUsers, directMessages, userOverrides, vipRequests, userReports } = loadDatabase();
 
 function getDefaultQuiz(user) {
   const id = Number(user.id) || 1;
@@ -159,7 +174,9 @@ function getAllUsers() {
       isVip: ov.isVip !== undefined ? ov.isVip : Boolean(u.isVip),
       isBanned: ov.isBanned !== undefined ? ov.isBanned : Boolean(u.isBanned),
       profileViews: ov.profileViews !== undefined ? ov.profileViews : (u.profileViews || (12 + (Number(u.id) % 35))),
-      quiz: u.quiz || getDefaultQuiz(u)
+      quiz: u.quiz || getDefaultQuiz(u),
+      blockedUsers: u.blockedUsers || [],
+      avatarPrivacy: u.avatarPrivacy || 'all'
     };
   });
 }
@@ -187,7 +204,7 @@ function parseCookies(req) {
 
 function getCurrentUser(req) {
   const cookies = parseCookies(req);
-  const code = cookies.mawadda_member;
+  const code = verifySignedMemberCode(cookies.mawadda_member);
   if (!code) return null;
   return getAllUsers().find(u => u.memberCode === code && u.isRealUser) || null;
 }
@@ -232,6 +249,22 @@ function calculateSmartMatch(targetUser, viewer) {
   return { score: finalScore, summary, reasons };
 }
 
+function canViewUserAvatar(targetUser, viewer, matchScore) {
+  if (!targetUser.avatar) return false;
+  if (!viewer || viewer.id === targetUser.id) return true;
+  if (targetUser.avatarPrivacy === 'compatible') {
+    return matchScore >= 75 || Boolean(viewer.isVip);
+  }
+  return true;
+}
+
+function isBlockedBetween(userA, userB) {
+  if (!userA || !userB) return false;
+  const aBlocks = userA.blockedUsers || [];
+  const bBlocks = userB.blockedUsers || [];
+  return aBlocks.includes(Number(userB.id)) || bBlocks.includes(Number(userA.id));
+}
+
 function isValidRealName(rawName) {
   const cleaned = (rawName || '').trim().replace(/\s+/g, ' ');
   const words = cleaned.split(' ');
@@ -242,6 +275,11 @@ function isValidRealName(rawName) {
     if (/^(.)\1+$/.test(w)) return false;
   }
   return true;
+}
+
+function isValidEmail(email) {
+  if (!email || typeof email !== 'string') return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
 }
 
 function getConversationKey(id1, id2) {
@@ -385,7 +423,7 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// --- الدخول والتسجيل ---
+// --- الدخول والتسجيل (بالاسم أو الإيميل أو رقم العضوية) ---
 app.get('/login', (req, res) => {
   const existingUser = getCurrentUser(req);
   res.render('login', { currentUser: existingUser, errorMsg: null });
@@ -398,18 +436,23 @@ app.post('/signin', createRateLimiter(15 * 60 * 1000, 15, 'محاولات تسج
   if (!identifier || !password) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'يرجى إدخال الاسم أو رقم العضوية والرقم السري.'
+      errorMsg: 'يرجى إدخال البريد الإلكتروني أو الاسم أو رقم العضوية والرقم السري.'
     });
   }
 
+  const lowerId = identifier.toLowerCase();
   const found = getAllUsers().find(
-    u => u.isRealUser && (u.name === identifier || u.memberCode.toUpperCase() === identifier.toUpperCase())
+    u =>
+      u.isRealUser &&
+      (u.name === identifier ||
+        (u.email && u.email.toLowerCase() === lowerId) ||
+        u.memberCode.toUpperCase() === identifier.toUpperCase())
   );
 
   if (!found || !verifyPassword(password, found.passwordHash)) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'الاسم / رقم العضوية أو الرقم السري غير صحيح.'
+      errorMsg: 'البريد الإلكتروني / الاسم / رقم العضوية أو الرقم السري غير صحيح.'
     });
   }
 
@@ -420,7 +463,7 @@ app.post('/signin', createRateLimiter(15 * 60 * 1000, 15, 'محاولات تسج
     });
   }
 
-  res.setHeader('Set-Cookie', `mawadda_member=${encodeURIComponent(found.memberCode)}; ${getCookieOptions(31536000)}`);
+  res.setHeader('Set-Cookie', `mawadda_member=${encodeURIComponent(signMemberCode(found.memberCode))}; ${getCookieOptions(31536000)}`);
   res.redirect('/');
 });
 
@@ -438,6 +481,22 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
     return res.render('login', {
       currentUser: null,
       errorMsg: 'يرجى إدخال اسم حقيقي ثنائي على الأقل (بدون أرقام أو حروف مفردة).'
+    });
+  }
+
+  const email = (req.body.email || '').trim().toLowerCase();
+  if (!isValidEmail(email)) {
+    return res.render('login', {
+      currentUser: null,
+      errorMsg: 'يرجى إدخال بريد إلكتروني صحيح لتسجيل الدخول وحماية حسابك.'
+    });
+  }
+
+  const duplicateEmail = registeredUsers.find(u => u.email && u.email.toLowerCase() === email);
+  if (duplicateEmail) {
+    return res.render('login', {
+      currentUser: null,
+      errorMsg: 'هذا البريد الإلكتروني مسجل بالفعل. سجّل الدخول به مباشرة.'
     });
   }
 
@@ -474,8 +533,10 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
   const newUser = {
     id: newId,
     memberCode,
+    email,
     passwordHash: hashPassword(password),
     avatar: avatarUrl,
+    avatarPrivacy: req.body.avatarPrivacy === 'compatible' ? 'compatible' : 'all',
     verified: true,
     isVip: false,
     isBanned: false,
@@ -494,24 +555,68 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
       family: req.body.family || 'تقليدي'
     },
     quiz: null,
+    blockedUsers: [],
+    registeredAt: new Date().toLocaleString('ar-EG'),
     dailyChats: { date: new Date().toISOString().slice(0, 10), targets: [] }
   };
 
   registeredUsers.unshift(newUser);
   saveDatabase();
 
-  res.setHeader('Set-Cookie', `mawadda_member=${encodeURIComponent(newUser.memberCode)}; ${getCookieOptions(31536000)}`);
+  res.setHeader('Set-Cookie', `mawadda_member=${encodeURIComponent(signMemberCode(newUser.memberCode))}; ${getCookieOptions(31536000)}`);
   res.redirect('/quiz');
 });
 
 app.post('/profile/avatar', requireAuth, (req, res) => {
   const realRecord = registeredUsers.find(u => u.id === req.currentUser.id);
   const newAvatarUrl = saveAvatarFromBase64(req.body.avatarBase64);
-  if (realRecord && newAvatarUrl) {
-    realRecord.avatar = newAvatarUrl;
+  if (realRecord) {
+    if (newAvatarUrl) realRecord.avatar = newAvatarUrl;
+    if (req.body.avatarPrivacy === 'compatible' || req.body.avatarPrivacy === 'all') {
+      realRecord.avatarPrivacy = req.body.avatarPrivacy;
+    }
     saveDatabase();
   }
   res.redirect(`/profile/${req.currentUser.id}`);
+});
+
+// --- نظام الحظر والإبلاغ عن الأعضاء ---
+app.post('/user/block/:id', requireAuth, (req, res) => {
+  const targetId = Number(req.params.id);
+  const realRecord = registeredUsers.find(u => u.id === req.currentUser.id);
+  if (realRecord && targetId && targetId !== req.currentUser.id) {
+    if (!realRecord.blockedUsers) realRecord.blockedUsers = [];
+    if (realRecord.blockedUsers.includes(targetId)) {
+      realRecord.blockedUsers = realRecord.blockedUsers.filter(id => id !== targetId);
+    } else {
+      realRecord.blockedUsers.push(targetId);
+    }
+    saveDatabase();
+  }
+  res.redirect('/');
+});
+
+app.post('/user/report/:id', requireAuth, createRateLimiter(15 * 60 * 1000, 10, 'تم إرسال عدة بلاغات مؤخراً.'), (req, res) => {
+  const targetId = Number(req.params.id);
+  const targetUser = getAllUsers().find(u => u.id === targetId);
+  const reason = (req.body.reason || 'مخالفة شروط التعارف الجاد').trim().slice(0, 300);
+
+  if (targetUser && targetId !== req.currentUser.id) {
+    userReports.unshift({
+      id: 'REP-' + Date.now(),
+      reporterId: req.currentUser.id,
+      reporterName: req.currentUser.name,
+      reporterCode: req.currentUser.memberCode,
+      targetId: targetUser.id,
+      targetName: targetUser.name,
+      targetCode: targetUser.memberCode,
+      reason,
+      status: 'open',
+      createdAt: new Date().toLocaleString('ar-EG')
+    });
+    saveDatabase();
+  }
+  res.redirect(`/profile/${targetId}?reported=1`);
 });
 
 app.get('/logout', (req, res) => {
@@ -522,7 +627,9 @@ app.get('/logout', (req, res) => {
 // --- الصفحة الرئيسية ---
 app.get('/', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
-  const allActiveUsers = getAllUsers().filter(u => u.id !== currentUser.id && !u.isBanned);
+  const allActiveUsers = getAllUsers().filter(
+    u => u.id !== currentUser.id && !u.isBanned && !isBlockedBetween(currentUser, u)
+  );
 
   const governoratesSet = new Set();
   allActiveUsers.forEach(u => {
@@ -532,8 +639,11 @@ app.get('/', requireAuth, (req, res) => {
 
   const usersWithMatch = allActiveUsers.map(u => {
     const match = calculateSmartMatch(u, currentUser);
+    const showAvatar = canViewUserAvatar(u, currentUser, match.score);
     return {
       ...u,
+      avatar: showAvatar ? u.avatar : null,
+      avatarHiddenByPrivacy: Boolean(u.avatar && !showAvatar),
       matchScore: match.score,
       matchSummary: match.summary,
       governorate: (u.city || '').split('-')[0].trim()
@@ -653,11 +763,13 @@ app.get('/admin', (req, res) => {
   }
 
   const allUsers = getAllUsers().map(({ passwordHash, ...safeUser }) => safeUser);
-  const realCount = allUsers.filter(u => u.isRealUser).length;
+  const recentRegisteredUsers = allUsers.filter(u => u.isRealUser);
+  const realCount = recentRegisteredUsers.length;
   const vipCount = allUsers.filter(u => u.isVip).length;
   const bannedCount = allUsers.filter(u => u.isBanned).length;
   const totalConversations = Object.keys(directMessages).length + Object.keys(aiChats).length;
   const pendingVipCount = vipRequests.filter(r => r.status === 'pending').length;
+  const openReportsCount = userReports.filter(r => r.status === 'open').length;
 
   const govCounts = {};
   allUsers.forEach(u => {
@@ -679,10 +791,13 @@ app.get('/admin', (req, res) => {
       vipCount,
       bannedCount,
       totalConversations,
-      pendingVipCount
+      pendingVipCount,
+      openReportsCount
     },
     topGovernorates,
+    recentRegisteredUsers,
     vipRequests,
+    userReports,
     users: allUsers
   });
 });
@@ -703,11 +818,13 @@ app.get('/admin/logout', (req, res) => {
   res.redirect('/admin');
 });
 
+// قبول / رفض طلب VIP أو مسح صورة الإيصال أو مسح الطلب نهائياً
 app.post('/admin/vip-request', (req, res) => {
   if (!isAdminAuthenticated(req)) return res.status(403).send('غير مصرح');
   const { requestId, decision } = req.body;
-  const reqObj = vipRequests.find(r => r.id === requestId);
-  if (reqObj) {
+  const reqIndex = vipRequests.findIndex(r => r.id === requestId);
+  if (reqIndex !== -1) {
+    const reqObj = vipRequests[reqIndex];
     if (decision === 'approve') {
       reqObj.status = 'approved';
       const uid = Number(reqObj.userId);
@@ -717,6 +834,32 @@ app.post('/admin/vip-request', (req, res) => {
       if (realRecord) realRecord.isVip = true;
     } else if (decision === 'reject') {
       reqObj.status = 'rejected';
+    } else if (decision === 'deleteImage') {
+      reqObj.receiptImage = null;
+      reqObj.imageDeletedByAdmin = true;
+    } else if (decision === 'deleteRequest') {
+      vipRequests.splice(reqIndex, 1);
+    }
+    saveDatabase();
+  }
+  res.redirect('/admin');
+});
+
+// إغلاق أو حذف بلاغ من الإدارة
+app.post('/admin/report-action', (req, res) => {
+  if (!isAdminAuthenticated(req)) return res.status(403).send('غير مصرح');
+  const { reportId, decision } = req.body;
+  const idx = userReports.findIndex(r => r.id === reportId);
+  if (idx !== -1) {
+    if (decision === 'resolve') {
+      userReports[idx].status = 'resolved';
+    } else if (decision === 'banTarget') {
+      const targetId = Number(userReports[idx].targetId);
+      if (!userOverrides[targetId]) userOverrides[targetId] = {};
+      userOverrides[targetId].isBanned = true;
+      userReports[idx].status = 'resolved';
+    } else if (decision === 'delete') {
+      userReports.splice(idx, 1);
     }
     saveDatabase();
   }
@@ -751,7 +894,7 @@ app.get('/inbox', requireAuth, (req, res) => {
       const otherId = parts[0] === currentUser.id ? parts[1] : parts[0];
       const otherUser = allUsers.find(u => u.id === otherId);
       const msgs = directMessages[key] || [];
-      if (otherUser && msgs.length > 0) {
+      if (otherUser && !isBlockedBetween(currentUser, otherUser) && msgs.length > 0) {
         conversations.push({
           otherUser,
           lastMessage: msgs[msgs.length - 1],
@@ -768,7 +911,7 @@ app.get('/inbox', requireAuth, (req, res) => {
 app.get('/profile/:id', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
   const targetUser = getAllUsers().find(u => u.id == req.params.id);
-  if (!targetUser || targetUser.isBanned) return res.redirect('/');
+  if (!targetUser || targetUser.isBanned || isBlockedBetween(currentUser, targetUser)) return res.redirect('/');
 
   if (targetUser.id !== currentUser.id) {
     if (!userOverrides[targetUser.id]) userOverrides[targetUser.id] = {};
@@ -777,12 +920,20 @@ app.get('/profile/:id', requireAuth, (req, res) => {
   }
 
   const match = calculateSmartMatch(targetUser, currentUser);
+  const showAvatar = canViewUserAvatar(targetUser, currentUser, match.score);
+  const safeTargetUser = {
+    ...targetUser,
+    avatar: showAvatar ? targetUser.avatar : null,
+    avatarHiddenByPrivacy: Boolean(targetUser.avatar && !showAvatar)
+  };
+
   res.render('profile', {
-    targetUser,
+    targetUser: safeTargetUser,
     currentUser,
     matchScore: match.score,
     matchSummary: match.summary,
     matchReasons: match.reasons,
+    reported: req.query.reported === '1',
     inboxCount: req.inboxCount
   });
 });
@@ -791,7 +942,7 @@ app.get('/profile/:id', requireAuth, (req, res) => {
 app.get('/chat/:id', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
   const targetUser = getAllUsers().find(u => u.id == req.params.id);
-  if (!targetUser || targetUser.isBanned) return res.redirect('/');
+  if (!targetUser || targetUser.isBanned || isBlockedBetween(currentUser, targetUser)) return res.redirect('/');
 
   const realRecord = registeredUsers.find(u => u.id === currentUser.id);
   const today = new Date().toISOString().slice(0, 10);
@@ -810,6 +961,11 @@ app.get('/chat/:id', requireAuth, (req, res) => {
   }
 
   const match = calculateSmartMatch(targetUser, currentUser);
+  const showAvatar = canViewUserAvatar(targetUser, currentUser, match.score);
+  const safeTargetUser = {
+    ...targetUser,
+    avatar: showAvatar ? targetUser.avatar : null
+  };
 
   if (targetUser.isRealUser) {
     const convKey = getConversationKey(currentUser.id, targetUser.id);
@@ -819,7 +975,7 @@ app.get('/chat/:id', requireAuth, (req, res) => {
       time: m.time
     }));
     return res.render('chat', {
-      targetUser,
+      targetUser: safeTargetUser,
       messages,
       currentUser,
       matchScore: match.score,
@@ -829,7 +985,7 @@ app.get('/chat/:id', requireAuth, (req, res) => {
 
   const messages = aiChats[targetUser.id] || [];
   res.render('chat', {
-    targetUser,
+    targetUser: safeTargetUser,
     messages,
     currentUser,
     matchScore: match.score,
@@ -840,7 +996,7 @@ app.get('/chat/:id', requireAuth, (req, res) => {
 app.get('/api/direct-messages/:id', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
   const targetUser = getAllUsers().find(u => u.id == req.params.id);
-  if (!targetUser || !targetUser.isRealUser) return res.json({ messages: [] });
+  if (!targetUser || !targetUser.isRealUser || isBlockedBetween(currentUser, targetUser)) return res.json({ messages: [] });
 
   const convKey = getConversationKey(currentUser.id, targetUser.id);
   const messages = (directMessages[convKey] || []).map(m => ({
@@ -854,7 +1010,7 @@ app.post('/api/user-chat/:id', requireAuth, createRateLimiter(60 * 1000, 40, 'ت
   try {
     const currentUser = req.currentUser;
     const targetUser = getAllUsers().find(u => u.id == req.params.id);
-    if (!targetUser) return res.status(404).json({ reply: 'العضو غير موجود' });
+    if (!targetUser || isBlockedBetween(currentUser, targetUser)) return res.status(404).json({ reply: 'العضو غير متاح' });
 
     const { message } = req.body;
     if (!message || !message.trim()) return res.status(400).json({ reply: 'الرسالة فارغة' });
@@ -941,7 +1097,7 @@ app.post('/api/bot-chat', createRateLimiter(60 * 1000, 25, 'تم تجاوز حد
     const activeModel = await getAvailableModel(apiKey);
 
     const usersSummary = getAllUsers()
-      .filter(u => (!currentUser || u.id !== currentUser.id) && !u.isBanned)
+      .filter(u => (!currentUser || (u.id !== currentUser.id && !isBlockedBetween(currentUser, u))) && !u.isBanned)
       .slice(0, 60)
       .map(u => ({
         id: u.id,

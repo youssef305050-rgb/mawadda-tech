@@ -3,197 +3,415 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>لوحة تحكم الإدارة - منصة مودة</title>
+  <title>لوحة تحكم الإدارة — منصة مودة</title>
   <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      margin: 0;
+      padding: 20px 14px 60px;
+    }
+    .admin-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .login-box {
+      max-width: 420px;
+      margin: 60px auto;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .pass-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .pass-wrap input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 11px 12px 11px 44px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 1rem;
+    }
+    .eye-btn {
+      position: absolute;
+      left: 10px;
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      cursor: pointer;
+      font-size: 1.15rem;
+      padding: 4px 6px;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 13px;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    .btn-primary { background: #e11d48; width: 100%; padding: 11px; font-size: 1rem; }
+    .btn-approve { background: #16a34a; }
+    .btn-reject { background: #d97706; }
+    .btn-danger { background: #dc2626; }
+    .btn-muted { background: #475569; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .stat-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .stat-card .num {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #fb7185;
+      margin-top: 6px;
+    }
+    .panel {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .panel h3 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+    }
+    .vip-card {
+      background: #0f172a;
+      border: 1px solid #263248;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .vip-receipt-img {
+      max-width: 240px;
+      max-height: 240px;
+      border-radius: 10px;
+      display: block;
+      margin: 10px 0;
+      border: 1px solid #334155;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #1e293b;
+    }
+    th {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .top-bar a {
+      color: #f8fafc;
+      text-decoration: none;
+      background: #1e293b;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .err-msg {
+      background: rgba(220, 38, 38, 0.18);
+      border: 1px solid #ef4444;
+      color: #fecaca;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+    }
+  </style>
 </head>
 <body>
-  <header class="navbar">
-    <a href="/" class="brand">
-      <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="64" height="64" rx="16" fill="url(#adminLogo)"/>
-        <path d="M26 22C20.5 22 16 26.5 16 32C16 37.5 20.5 42 26 42C29.2 42 32 40.5 33.8 38.1C32 36.4 31 34.3 31 32C31 29.7 32 27.6 33.8 25.9C32 23.5 29.2 22 26 22Z" stroke="white" stroke-width="3"/>
-        <path d="M38 22C43.5 22 48 26.5 48 32C48 37.5 43.5 42 38 42C34.8 42 32 40.5 30.2 38.1C32 36.4 33 34.3 33 32C33 29.7 32 27.6 30.2 25.9C32 23.5 34.8 22 38 22Z" stroke="#FDE68A" stroke-width="3"/>
-        <circle cx="32" cy="32" r="2.8" fill="#FDE68A"/>
-        <defs>
-          <linearGradient id="adminLogo" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#2D5A4C"/>
-            <stop offset="1" stop-color="#B7883E"/>
-          </linearGradient>
-        </defs>
-      </svg>
-      <div class="brand-text">
-        <h1>مودة تك | الإدارة</h1>
-        <span>Admin Control Panel</span>
-      </div>
-    </a>
-    <div class="nav-actions">
-      <a href="/" class="btn btn-outline">◀ العودة للموقع</a>
-      <% if (authenticated) { %>
-        <a href="/admin/logout" class="btn btn-outline">خروج من الإدارة</a>
+  <% if (!authenticated) { %>
+    <div class="login-box">
+      <h2 style="margin-top:0;">دخول لوحة الإدارة</h2>
+      <% if (errorMsg) { %>
+        <div class="err-msg"><%= errorMsg %></div>
       <% } %>
+      <form action="/admin/login" method="POST">
+        <label style="display:block; margin-bottom:6px; font-size:0.92rem;">كلمة سر الإدارة</label>
+        <div class="pass-wrap">
+          <input type="password" name="adminPassword" id="adminSecretInput" required placeholder="أدخل كلمة السر">
+          <button type="button" class="eye-btn" id="toggleAdminEye" onclick="toggleAdminPassword()" aria-label="إظهار أو إخفاء كلمة السر">👁️</button>
+        </div>
+        <button type="submit" class="btn btn-primary">دخول الإدارة</button>
+      </form>
+      <div style="margin-top:14px; text-align:center;">
+        <a href="/" style="color:#94a3b8; text-decoration:none; font-size:0.9rem;">العودة للمنصة</a>
+      </div>
     </div>
-  </header>
-
-  <main class="container">
-    <% if (!authenticated) { %>
-      <div class="profile-box" style="max-width:460px; margin:40px auto; text-align:center;">
-        <h2 style="color:var(--primary); margin-bottom:8px;">🔐 دخول لوحة تحكم الإدارة</h2>
-        <p style="color:var(--muted); font-size:0.9rem; margin-bottom:16px;">
-          أدخل كلمة سر الإدارة للوصول إلى إشعارات تحويل VIP وإحصائيات المنصة وإدارة الأعضاء.
-        </p>
-        <% if (errorMsg) { %>
-          <div style="background:#fef2f2; color:#b91c1c; padding:10px; border-radius:10px; margin-bottom:12px; font-weight:700;"><%= errorMsg %></div>
-        <% } %>
-        <form action="/admin/login" method="POST" style="display:flex; flex-direction:column; gap:12px;">
-          <input type="password" name="adminPassword" placeholder="أدخل كلمة سر الإدارة..." required>
-          <button type="submit" class="btn btn-primary" style="padding:12px;">دخول لوحة التحكم 🛡️</button>
-        </form>
-      </div>
-    <% } else { %>
-      <h2 style="color:var(--primary); margin-bottom:16px;">📊 إحصائيات وإشعارات منصة مودة تك</h2>
-
-      <div class="info-grid" style="margin-bottom:24px;">
-        <div class="info-item">
-          <small>إشعارات VIP بانتظار المراجعة</small>
-          <strong style="font-size:1.5rem; color:#b45309;"><%= stats.pendingVipCount %> إشعار 🔔</strong>
+  <% } else { %>
+    <div class="admin-wrap">
+      <div class="top-bar">
+        <div>
+          <h2 style="margin:0;">لوحة تحكم منصة مودة</h2>
+          <small style="color:#94a3b8;">محفظة التحويل المعتمدة: <%= walletNumber %></small>
         </div>
-        <div class="info-item">
-          <small>إجمالي الأعضاء</small>
-          <strong style="font-size:1.5rem; color:var(--primary);"><%= stats.totalUsers %> عضو</strong>
-        </div>
-        <div class="info-item">
-          <small>مشتركو باقة VIP</small>
-          <strong style="font-size:1.5rem; color:var(--accent);"><%= stats.vipCount %> VIP 👑</strong>
-        </div>
-        <div class="info-item">
-          <small>إجمالي المحادثات</small>
-          <strong style="font-size:1.5rem;"><%= stats.totalConversations %> محادثة</strong>
-        </div>
-        <div class="info-item">
-          <small>الحسابات المحظورة</small>
-          <strong style="font-size:1.5rem; color:#dc2626;"><%= stats.bannedCount %></strong>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="/">الصفحة الرئيسية</a>
+          <a href="/admin/logout" style="background:#7f1d1d;">خروج من الإدارة</a>
         </div>
       </div>
 
-      <!-- قسم إشعارات تحويلات VIP المفحوصة بالذكاء الاصطناعي -->
-      <div class="profile-box" style="margin-bottom:24px; border:2px solid var(--accent);">
-        <h3 style="color:var(--primary); margin-bottom:12px;">🔔 إشعارات طلبات ترقية VIP (محفظة: <%= walletNumber %>)</h3>
+      <!-- الإحصائيات -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div>إجمالي الأعضاء</div>
+          <div class="num"><%= stats.totalUsers %></div>
+        </div>
+        <div class="stat-card">
+          <div>مسجلون جدد</div>
+          <div class="num"><%= stats.realCount %></div>
+        </div>
+        <div class="stat-card">
+          <div>أعضاء VIP</div>
+          <div class="num"><%= stats.vipCount %></div>
+        </div>
+        <div class="stat-card">
+          <div>طلبات VIP معلقة</div>
+          <div class="num"><%= stats.pendingVipCount %></div>
+        </div>
+        <div class="stat-card">
+          <div>بلاغات مفتوحة</div>
+          <div class="num"><%= stats.openReportsCount %></div>
+        </div>
+        <div class="stat-card">
+          <div>حسابات موقوفة</div>
+          <div class="num"><%= stats.bannedCount %></div>
+        </div>
+      </div>
+
+      <!-- طلبات ترقية VIP وإدارة صور التحويل -->
+      <div class="panel">
+        <h3>طلبات ترقية VIP وإيصالات التحويل (<%= vipRequests.length %>)</h3>
         <% if (!vipRequests || vipRequests.length === 0) { %>
-          <p style="color:var(--muted);">لا توجد طلبات تحويل VIP مسجلة حتى الآن.</p>
+          <p style="color:#94a3b8;">لا توجد طلبات VIP حالياً.</p>
         <% } else { %>
-          <div style="display:flex; flex-direction:column; gap:14px;">
-            <% vipRequests.forEach(reqItem => { %>
-              <div style="border:1px solid var(--border); border-radius:14px; padding:14px; background:#fff; display:flex; gap:16px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-                <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
-                  <% if (reqItem.receiptImage) { %>
-                    <a href="<%= reqItem.receiptImage %>" target="_blank" title="اضغط لتكبير صورة الإيصال">
-                      <img src="<%= reqItem.receiptImage %>" alt="إيصال التحويل" style="width:92px; height:92px; object-fit:cover; border-radius:10px; border:1px solid var(--border);">
-                    </a>
-                  <% } %>
-                  <div style="font-size:0.9rem;">
-                    <div><strong><%= reqItem.userName %></strong> (<%= reqItem.memberCode %>) — المبلغ: <strong><%= reqItem.amount %> ج.م</strong></div>
-                    <div style="color:var(--muted); font-size:0.82rem;">رقم المرسل: <%= reqItem.senderPhone %> • إلى: <%= reqItem.walletTarget %> • <%= reqItem.createdAt %></div>
-                    <div style="color:#047857; font-size:0.82rem; font-weight:700; margin-top:4px;">
-                      🤖 فحص الذكاء الاصطناعي (نسبة الثقة <%= reqItem.aiConfidence %>%): <%= reqItem.aiNote %>
-                    </div>
-                  </div>
+          <% vipRequests.forEach(reqItem => { %>
+            <div class="vip-card">
+              <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <strong><%= reqItem.userName %></strong> (<%= reqItem.memberCode %>) —
+                  رقم المرسل: <strong><%= reqItem.senderPhone %></strong> —
+                  المبلغ: <strong><%= reqItem.amount %> ج.م</strong>
                 </div>
-
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                  <% if (reqItem.status === 'pending') { %>
-                    <form action="/admin/vip-request" method="POST" style="display:inline;">
-                      <input type="hidden" name="requestId" value="<%= reqItem.id %>">
-                      <input type="hidden" name="decision" value="approve">
-                      <button type="submit" class="btn btn-primary">منح عضوية VIP 👑</button>
-                    </form>
-                    <form action="/admin/vip-request" method="POST" style="display:inline;">
-                      <input type="hidden" name="requestId" value="<%= reqItem.id %>">
-                      <input type="hidden" name="decision" value="reject">
-                      <button type="submit" class="btn btn-outline" style="color:#dc2626;">رفض الطلب</button>
-                    </form>
-                  <% } else if (reqItem.status === 'approved') { %>
-                    <span class="match-pill">تم منح VIP ✓</span>
-                  <% } else { %>
-                    <span style="color:#dc2626; font-weight:700;">مرفوض</span>
-                  <% } %>
+                <div>
+                  الحالة: <strong><%= reqItem.status %></strong> | <%= reqItem.createdAt %>
                 </div>
               </div>
-            <% }) %>
+
+              <% if (reqItem.aiNote) { %>
+                <div style="color:#cbd5e1; font-size:0.88rem; margin-top:6px;">
+                  فحص الذكاء الاصطناعي (<%= reqItem.aiConfidence %>%): <%= reqItem.aiNote %>
+                </div>
+              <% } %>
+
+              <% if (reqItem.receiptImage) { %>
+                <img src="<%= reqItem.receiptImage %>" alt="صورة إيصال التحويل" class="vip-receipt-img">
+              <% } else { %>
+                <div style="color:#94a3b8; font-size:0.88rem; margin:8px 0;">
+                  تم مسح صورة التحويل من السيرفر.
+                </div>
+              <% } %>
+
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                <form action="/admin/vip-request" method="POST" style="display:inline;">
+                  <input type="hidden" name="requestId" value="<%= reqItem.id %>">
+                  <input type="hidden" name="decision" value="approve">
+                  <button type="submit" class="btn btn-approve">قبول وتفعيل VIP</button>
+                </form>
+
+                <form action="/admin/vip-request" method="POST" style="display:inline;">
+                  <input type="hidden" name="requestId" value="<%= reqItem.id %>">
+                  <input type="hidden" name="decision" value="reject">
+                  <button type="submit" class="btn btn-reject">رفض الطلب</button>
+                </form>
+
+                <% if (reqItem.receiptImage) { %>
+                  <form action="/admin/vip-request" method="POST" style="display:inline;" onsubmit="return confirm('مسح صورة التحويل نهائياً؟');">
+                    <input type="hidden" name="requestId" value="<%= reqItem.id %>">
+                    <input type="hidden" name="decision" value="deleteImage">
+                    <button type="submit" class="btn btn-danger">مسح صورة التحويل</button>
+                  </form>
+                <% } %>
+
+                <form action="/admin/vip-request" method="POST" style="display:inline;" onsubmit="return confirm('حذف هذا الطلب بالكامل؟');">
+                  <input type="hidden" name="requestId" value="<%= reqItem.id %>">
+                  <input type="hidden" name="decision" value="deleteRequest">
+                  <button type="submit" class="btn btn-muted">حذف الطلب</button>
+                </form>
+              </div>
+            </div>
+          <% }) %>
+        <% } %>
+      </div>
+
+      <!-- الأعضاء المسجلون الجدد -->
+      <div class="panel">
+        <h3>الأعضاء المسجلون حديثاً (<%= recentRegisteredUsers.length %>)</h3>
+        <% if (!recentRegisteredUsers || recentRegisteredUsers.length === 0) { %>
+          <p style="color:#94a3b8;">لا يوجد أعضاء مسجلون جدد حتى الآن.</p>
+        <% } else { %>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>الكود</th>
+                  <th>الاسم</th>
+                  <th>البريد الإلكتروني</th>
+                  <th>المدينة</th>
+                  <th>تاريخ التسجيل</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% recentRegisteredUsers.forEach(u => { %>
+                  <tr>
+                    <td><%= u.memberCode %></td>
+                    <td><%= u.name %> (<%= u.gender %> - <%= u.age %>)</td>
+                    <td><%= u.email || '—' %></td>
+                    <td><%= u.city %></td>
+                    <td><%= u.registeredAt || '—' %></td>
+                    <td>
+                      <%= u.isVip ? 'VIP' : 'عادي' %>
+                      <%= u.isBanned ? ' | موقوف' : '' %>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
           </div>
         <% } %>
       </div>
 
-      <!-- أكثر المحافظات تسجيلاً -->
-      <div class="profile-box" style="margin-bottom:24px;">
-        <h3 style="color:var(--primary); margin-bottom:12px;">📍 أكثر المحافظات تسجيلاً في المنصة</h3>
-        <div style="display:flex; flex-wrap:wrap; gap:10px;">
-          <% topGovernorates.forEach(([gov, count]) => { %>
-            <div style="background:#edf3ef; border:1px solid rgba(45,90,76,0.2); padding:8px 16px; border-radius:12px; font-weight:700;">
-              <%= gov %>: <span style="color:var(--primary);"><%= count %> عضو</span>
+      <!-- بلاغات الأعضاء -->
+      <div class="panel">
+        <h3>بلاغات الأعضاء (<%= userReports ? userReports.length : 0 %>)</h3>
+        <% if (!userReports || userReports.length === 0) { %>
+          <p style="color:#94a3b8;">لا توجد بلاغات مسجلة.</p>
+        <% } else { %>
+          <% userReports.forEach(rep => { %>
+            <div class="vip-card">
+              <div>
+                <strong>المُبلِّغ:</strong> <%= rep.reporterName %> (<%= rep.reporterCode %>) —
+                <strong>المُبلَّغ عنه:</strong> <%= rep.targetName %> (<%= rep.targetCode %>) —
+                <strong>الحالة:</strong> <%= rep.status %>
+              </div>
+              <div style="margin:6px 0; color:#e2e8f0;"><strong>السبب:</strong> <%= rep.reason %></div>
+              <small style="color:#94a3b8;"><%= rep.createdAt %></small>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                <form action="/admin/report-action" method="POST" style="display:inline;">
+                  <input type="hidden" name="reportId" value="<%= rep.id %>">
+                  <input type="hidden" name="decision" value="banTarget">
+                  <button type="submit" class="btn btn-danger">إيقاف العضو المُبلَّغ عنه</button>
+                </form>
+                <form action="/admin/report-action" method="POST" style="display:inline;">
+                  <input type="hidden" name="reportId" value="<%= rep.id %>">
+                  <input type="hidden" name="decision" value="resolve">
+                  <button type="submit" class="btn btn-approve">إغلاق البلاغ</button>
+                </form>
+                <form action="/admin/report-action" method="POST" style="display:inline;">
+                  <input type="hidden" name="reportId" value="<%= rep.id %>">
+                  <input type="hidden" name="decision" value="delete">
+                  <button type="submit" class="btn btn-muted">حذف البلاغ</button>
+                </form>
+              </div>
             </div>
           <% }) %>
-        </div>
+        <% } %>
       </div>
 
-      <!-- جدول إدارة الأعضاء -->
-      <div class="profile-box" style="overflow-x:auto;">
-        <h3 style="color:var(--primary); margin-bottom:14px;">👥 إدارة وتوثيق الأعضاء</h3>
-        <table style="width:100%; border-collapse:collapse; font-size:0.88rem; text-align:right;">
-          <thead>
-            <tr style="border-bottom:2px solid var(--border); background:#f4f8f5;">
-              <th style="padding:10px;">العضوية</th>
-              <th style="padding:10px;">الاسم</th>
-              <th style="padding:10px;">المحافظة</th>
-              <th style="padding:10px;">الحالة</th>
-              <th style="padding:10px;">إجراءات الإدارة</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% users.slice(0, 40).forEach(u => { %>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:10px; font-weight:700;"><%= u.memberCode %></td>
-                <td style="padding:10px;">
-                  <%= u.name %>
-                  <% if (u.verified) { %><span style="color:#0284c7;" title="موثق">✓</span><% } %>
-                  <% if (u.isVip) { %><span title="VIP">👑</span><% } %>
-                </td>
-                <td style="padding:10px;"><%= u.city %></td>
-                <td style="padding:10px;">
-                  <% if (u.isBanned) { %>
-                    <span style="color:#dc2626; font-weight:700;">محظور 🚫</span>
-                  <% } else { %>
-                    <span style="color:#047857; font-weight:700;">نشط</span>
-                  <% } %>
-                </td>
-                <td style="padding:10px; display:flex; gap:6px; flex-wrap:wrap;">
-                  <form action="/admin/action" method="POST" style="display:inline;">
-                    <input type="hidden" name="userId" value="<%= u.id %>">
-                    <input type="hidden" name="action" value="toggleVerify">
-                    <button type="submit" class="btn btn-outline" style="padding:4px 10px; font-size:0.78rem;">
-                      <%= u.verified ? 'إلغاء التوثيق' : 'توثيق ✓' %>
-                    </button>
-                  </form>
-                  <form action="/admin/action" method="POST" style="display:inline;">
-                    <input type="hidden" name="userId" value="<%= u.id %>">
-                    <input type="hidden" name="action" value="toggleVip">
-                    <button type="submit" class="btn btn-outline" style="padding:4px 10px; font-size:0.78rem;">
-                      <%= u.isVip ? 'إلغاء VIP' : 'منح VIP 👑' %>
-                    </button>
-                  </form>
-                  <form action="/admin/action" method="POST" style="display:inline;">
-                    <input type="hidden" name="userId" value="<%= u.id %>">
-                    <input type="hidden" name="action" value="toggleBan">
-                    <button type="submit" class="btn btn-outline" style="padding:4px 10px; font-size:0.78rem; color:#dc2626;">
-                      <%= u.isBanned ? 'فك الحظر' : 'حظر 🚫' %>
-                    </button>
-                  </form>
-                </td>
+      <!-- إدارة جميع الأعضاء -->
+      <div class="panel">
+        <h3>إدارة جميع الأعضاء (<%= users.length %>)</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>الاسم والكود</th>
+                <th>المدينة</th>
+                <th>التوثيق</th>
+                <th>VIP</th>
+                <th>الحظر</th>
+                <th>إجراءات</th>
               </tr>
-            <% }) %>
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              <% users.forEach(u => { %>
+                <tr>
+                  <td><%= u.name %> (<%= u.memberCode %>)</td>
+                  <td><%= u.city %></td>
+                  <td><%= u.verified ? 'موثق' : 'غير موثق' %></td>
+                  <td><%= u.isVip ? 'نعم' : 'لا' %></td>
+                  <td><%= u.isBanned ? 'موقوف' : 'نشط' %></td>
+                  <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <form action="/admin/action" method="POST" style="display:inline;">
+                      <input type="hidden" name="userId" value="<%= u.id %>">
+                      <input type="hidden" name="action" value="toggleVerify">
+                      <button type="submit" class="btn btn-muted">توثيق</button>
+                    </form>
+                    <form action="/admin/action" method="POST" style="display:inline;">
+                      <input type="hidden" name="userId" value="<%= u.id %>">
+                      <input type="hidden" name="action" value="toggleVip">
+                      <button type="submit" class="btn btn-approve">VIP</button>
+                    </form>
+                    <form action="/admin/action" method="POST" style="display:inline;">
+                      <input type="hidden" name="userId" value="<%= u.id %>">
+                      <input type="hidden" name="action" value="toggleBan">
+                      <button type="submit" class="btn btn-danger"><%= u.isBanned ? 'فك الحظر' : 'حظر' %></button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
       </div>
-    <% } %>
-  </main>
+    </div>
+  <% } %>
+
+  <script>
+    function toggleAdminPassword() {
+      const input = document.getElementById('adminSecretInput');
+      const btn = document.getElementById('toggleAdminEye');
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        if (btn) btn.textContent = '🙈';
+      } else {
+        input.type = 'password';
+        if (btn) btn.textContent = '👁️';
+      }
+    }
+  </script>
 </body>
 </html>
