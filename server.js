@@ -15,6 +15,7 @@ const bodyParser = require('body-parser');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const dns = require('dns').promises;
 const initialUsers = require('./usersData');
 
 const app = express();
@@ -60,7 +61,6 @@ app.use(bodyParser.urlencoded({ extended: true, limit: '6mb' }));
 app.use(express.static('public'));
 app.set('view engine', 'ejs');
 
-// يدعم ربط Railway Volume عبر متغير DATA_DIR أو مجلد data المحلي
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'database.json');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -98,7 +98,6 @@ function verifyPassword(password, storedHash) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-// توقيع الكوكي لمنع انتحال العضويات من المتصفح
 function signMemberCode(memberCode) {
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(String(memberCode)).digest('hex').slice(0, 24);
   return `${memberCode}.${sig}`;
@@ -277,9 +276,24 @@ function isValidRealName(rawName) {
   return true;
 }
 
-function isValidEmail(email) {
+async function isRealDeliverableEmail(email) {
   if (!email || typeof email !== 'string') return false;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  const clean = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) return false;
+
+  const domain = clean.split('@')[1];
+  const blockedFakeDomains = [
+    'test.com', 'example.com', 'fake.com', 'mailinator.com',
+    'tempmail.com', '10minutemail.com', 'guerrillamail.com', 'yopmail.com', 'trashmail.com'
+  ];
+  if (blockedFakeDomains.includes(domain)) return false;
+
+  try {
+    const mxRecords = await dns.resolveMx(domain);
+    return Array.isArray(mxRecords) && mxRecords.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 function getConversationKey(id1, id2) {
@@ -423,7 +437,7 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// --- الدخول والتسجيل (بالاسم أو الإيميل أو رقم العضوية) ---
+// --- الدخول والتسجيل ---
 app.get('/login', (req, res) => {
   const existingUser = getCurrentUser(req);
   res.render('login', { currentUser: existingUser, errorMsg: null });
@@ -467,7 +481,8 @@ app.post('/signin', createRateLimiter(15 * 60 * 1000, 15, 'محاولات تسج
   res.redirect('/');
 });
 
-app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد إنشاء الحسابات من هذا الجهاز مؤقتاً.'), (req, res) => {
+// إنشاء حساب جديد: يدعم (direct: الاسم + الرقم السري + النوع + العمر + المحافظة) أو (email: الإيميل الحقيقي + الرقم السري أولاً ثم استكمال الاسم والنوع والعمر والمحافظة)
+app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد إنشاء الحسابات من هذا الجهاز مؤقتاً.'), async (req, res) => {
   const alreadyRegistered = getCurrentUser(req);
   if (alreadyRegistered) {
     return res.render('login', {
@@ -476,35 +491,41 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
     });
   }
 
-  const rawName = (req.body.name || '').trim().replace(/\s+/g, ' ');
-  if (!isValidRealName(rawName)) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'يرجى إدخال اسم حقيقي ثنائي على الأقل (بدون أرقام أو حروف مفردة).'
-    });
-  }
+  const signupMode = req.body.signupMode === 'email' ? 'email' : 'direct';
+  let email = (req.body.email || '').trim().toLowerCase();
 
-  const email = (req.body.email || '').trim().toLowerCase();
-  if (!isValidEmail(email)) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'يرجى إدخال بريد إلكتروني صحيح لتسجيل الدخول وحماية حسابك.'
-    });
-  }
-
-  const duplicateEmail = registeredUsers.find(u => u.email && u.email.toLowerCase() === email);
-  if (duplicateEmail) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'هذا البريد الإلكتروني مسجل بالفعل. سجّل الدخول به مباشرة.'
-    });
+  if (signupMode === 'email') {
+    const realEmailOk = await isRealDeliverableEmail(email);
+    if (!realEmailOk) {
+      return res.render('login', {
+        currentUser: null,
+        errorMsg: 'يجب إدخال بريد إلكتروني حقيقي وفعّال (مثل Gmail أو Yahoo أو Outlook) لاستكمال التسجيل.'
+      });
+    }
+    const duplicateEmail = registeredUsers.find(u => u.email && u.email.toLowerCase() === email);
+    if (duplicateEmail) {
+      return res.render('login', {
+        currentUser: null,
+        errorMsg: 'هذا البريد الإلكتروني مسجل بالفعل. سجّل الدخول به مباشرة.'
+      });
+    }
+  } else {
+    email = '';
   }
 
   const password = (req.body.password || '').trim();
   if (password.length < 4) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'يرجى إدخال رقم سري مكون من 4 أحرف أو أرقام على الأقل.'
+      errorMsg: 'يرجى إدخال رقم سري حقيقي مكون من 4 أحرف أو أرقام على الأقل.'
+    });
+  }
+
+  const rawName = (req.body.name || '').trim().replace(/\s+/g, ' ');
+  if (!isValidRealName(rawName)) {
+    return res.render('login', {
+      currentUser: null,
+      errorMsg: 'يرجى إدخال اسم حقيقي ثنائي على الأقل (بدون أرقام أو حروف مفردة).'
     });
   }
 
@@ -580,7 +601,6 @@ app.post('/profile/avatar', requireAuth, (req, res) => {
   res.redirect(`/profile/${req.currentUser.id}`);
 });
 
-// --- نظام الحظر والإبلاغ عن الأعضاء ---
 app.post('/user/block/:id', requireAuth, (req, res) => {
   const targetId = Number(req.params.id);
   const realRecord = registeredUsers.find(u => u.id === req.currentUser.id);
@@ -683,7 +703,7 @@ app.post('/quiz', requireAuth, (req, res) => {
   res.redirect('/quiz?saved=1');
 });
 
-// --- باقات VIP والتحويل على اتصالات كاش 01151142575 ---
+// --- باقات VIP ---
 app.get('/vip', requireAuth, (req, res) => {
   const usedToday = getTodayStartedChatsCount(req.currentUser);
   const myRequests = vipRequests.filter(r => r.userId === req.currentUser.id);
@@ -818,7 +838,6 @@ app.get('/admin/logout', (req, res) => {
   res.redirect('/admin');
 });
 
-// قبول / رفض طلب VIP أو مسح صورة الإيصال أو مسح الطلب نهائياً
 app.post('/admin/vip-request', (req, res) => {
   if (!isAdminAuthenticated(req)) return res.status(403).send('غير مصرح');
   const { requestId, decision } = req.body;
@@ -845,7 +864,6 @@ app.post('/admin/vip-request', (req, res) => {
   res.redirect('/admin');
 });
 
-// إغلاق أو حذف بلاغ من الإدارة
 app.post('/admin/report-action', (req, res) => {
   if (!isAdminAuthenticated(req)) return res.status(403).send('غير مصرح');
   const { reportId, decision } = req.body;
@@ -1151,7 +1169,7 @@ app.post('/api/bot-chat', createRateLimiter(60 * 1000, 25, 'تم تجاوز حد
 });
 
 app.use((err, req, res, next) => {
-  console.error('Server error:', err);
+  console.error('EXPRESS ERROR:', err && err.stack ? err.stack : err);
   res.status(500).send('حدث خطأ أثناء معالجة الطلب.');
 });
 
