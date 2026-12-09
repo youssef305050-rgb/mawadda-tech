@@ -34,6 +34,18 @@ app.use((req, res, next) => {
   next();
 });
 
+// حقن سكريبت أيقونة اللغة تلقائياً في كل صفحات HTML بالموقع
+app.use((req, res, next) => {
+  const origSend = res.send.bind(res);
+  res.send = function (body) {
+    if (typeof body === 'string' && body.includes('</body>') && !body.includes('/js/lang.js')) {
+      body = body.replace('</body>', '<script src="/js/lang.js"></script>\n</body>');
+    }
+    return origSend(body);
+  };
+  next();
+});
+
 const rateBuckets = new Map();
 function createRateLimiter(windowMs, maxRequests, messageAr) {
   return (req, res, next) => {
@@ -132,24 +144,32 @@ function loadDatabase() {
         directMessages: parsed.directMessages || {},
         userOverrides: parsed.userOverrides || {},
         vipRequests: parsed.vipRequests || [],
-        userReports: parsed.userReports || []
+        userReports: parsed.userReports || [],
+        chatGroups: parsed.chatGroups || []
       };
     } catch (e) {
       console.error('Error reading DB:', e);
     }
   }
-  return { registeredUsers: [], directMessages: {}, userOverrides: {}, vipRequests: [], userReports: [] };
+  return {
+    registeredUsers: [],
+    directMessages: {},
+    userOverrides: {},
+    vipRequests: [],
+    userReports: [],
+    chatGroups: []
+  };
 }
 
 function saveDatabase() {
   fs.writeFileSync(
     DB_FILE,
-    JSON.stringify({ registeredUsers, directMessages, userOverrides, vipRequests, userReports }, null, 2),
+    JSON.stringify({ registeredUsers, directMessages, userOverrides, vipRequests, userReports, chatGroups }, null, 2),
     'utf8'
   );
 }
 
-let { registeredUsers, directMessages, userOverrides, vipRequests, userReports } = loadDatabase();
+let { registeredUsers, directMessages, userOverrides, vipRequests, userReports, chatGroups } = loadDatabase();
 
 function getDefaultQuiz(user) {
   const id = Number(user.id) || 1;
@@ -284,7 +304,8 @@ async function isRealDeliverableEmail(email) {
   const domain = clean.split('@')[1];
   const blockedFakeDomains = [
     'test.com', 'example.com', 'fake.com', 'mailinator.com',
-    'tempmail.com', '10minutemail.com', 'guerrillamail.com', 'yopmail.com', 'trashmail.com'
+    'tempmail.com', '10minutemail.com', 'guerrillamail.com', 'yopmail.com',
+    'trashmail.com', 'disposable.com', 'getnada.com', 'mohmal.com'
   ];
   if (blockedFakeDomains.includes(domain)) return false;
 
@@ -294,6 +315,11 @@ async function isRealDeliverableEmail(email) {
   } catch {
     return false;
   }
+}
+
+function isValidEgyptianMobile(phone) {
+  const clean = String(phone || '').trim();
+  return /^(010|011|012|015)\d{8}$/.test(clean);
 }
 
 function getConversationKey(id1, id2) {
@@ -333,7 +359,7 @@ async function verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount) {
     return {
       valid: true,
       confidence: 80,
-      note: 'تم استلام الصورة وإرسالها للمراجعة اليدوية من قِبل الإدارة (مفتاح الذكاء الاصطناعي غير مضبوط).'
+      note: 'تم إرسال الإيصال للمراجعة الإدارية.'
     };
   }
 
@@ -363,7 +389,7 @@ async function verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount) {
             content: [
               {
                 type: 'text',
-                text: `أنت مدقق مالي ذكي لمحافظ الدفع الإلكتروني في مصر (اتصالات كاش / e& money).
+                text: `أنت مدقق مالي لمحافظ الدفع الإلكتروني في مصر (فودافون كاش / اتصالات كاش).
 الرقم المستلم المطلوب: ${VODAFONE_ETISALAT_WALLET}
 المبلغ المطلوب لباقة VIP: ${amount || '199'} جنيه.
 رقم محفظة المرسل المدخل: ${senderPhone || 'غير مذكور'}.
@@ -390,21 +416,21 @@ async function verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount) {
       return {
         valid: Boolean(parsed.isReceipt) && conf >= 45,
         confidence: conf,
-        note: parsed.reason || 'تم فحص صورة التحويل بواسطة الذكاء الاصطناعي.'
+        note: parsed.reason || 'تم إرسال الإيصال للمراجعة الإدارية.'
       };
     }
 
     return {
       valid: true,
       confidence: 75,
-      note: 'تم تحليل الصورة وإرسال الطلب لصفحة الأدمن للمطابقة النهائية.'
+      note: 'تم إرسال الطلب للمراجعة الإدارية.'
     };
   } catch (err) {
-    console.error('AI receipt verification error:', err);
+    console.error('Receipt verification error:', err);
     return {
       valid: true,
       confidence: 70,
-      note: 'تم إرسال الإيصال لصفحة الأدمن للمراجعة النهائية.'
+      note: 'تم إرسال الإيصال للمراجعة الإدارية.'
     };
   }
 }
@@ -481,7 +507,6 @@ app.post('/signin', createRateLimiter(15 * 60 * 1000, 15, 'محاولات تسج
   res.redirect('/');
 });
 
-// إنشاء حساب جديد: يدعم (direct: الاسم + الرقم السري + النوع + العمر + المحافظة) أو (email: الإيميل الحقيقي + الرقم السري أولاً ثم استكمال الاسم والنوع والعمر والمحافظة)
 app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد إنشاء الحسابات من هذا الجهاز مؤقتاً.'), async (req, res) => {
   const alreadyRegistered = getCurrentUser(req);
   if (alreadyRegistered) {
@@ -499,7 +524,7 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
     if (!realEmailOk) {
       return res.render('login', {
         currentUser: null,
-        errorMsg: 'يجب إدخال بريد إلكتروني حقيقي وفعّال (مثل Gmail أو Yahoo أو Outlook) لاستكمال التسجيل.'
+        errorMsg: 'يرجى إدخال بريد إلكتروني حقيقي وفعّال وليس مزيفاً أو مؤقتاً لاستكمال التسجيل.'
       });
     }
     const duplicateEmail = registeredUsers.find(u => u.email && u.email.toLowerCase() === email);
@@ -517,7 +542,7 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
   if (password.length < 4) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'يرجى إدخال رقم سري حقيقي مكون من 4 أحرف أو أرقام على الأقل.'
+      errorMsg: 'يرجى إدخال كلمة سر حقيقية مكونة من 4 أحرف أو أرقام على الأقل.'
     });
   }
 
@@ -542,7 +567,7 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
   if (!governorate || !cityName) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'يرجى اختيار المحافظة والمدينة من القائمة.'
+      errorMsg: 'يرجى اختيار المحافظة وكتابة المدينة / المركز.'
     });
   }
 
@@ -593,12 +618,13 @@ app.post('/profile/avatar', requireAuth, (req, res) => {
   const newAvatarUrl = saveAvatarFromBase64(req.body.avatarBase64);
   if (realRecord) {
     if (newAvatarUrl) realRecord.avatar = newAvatarUrl;
+    if (req.body.removeAvatar === '1') realRecord.avatar = null;
     if (req.body.avatarPrivacy === 'compatible' || req.body.avatarPrivacy === 'all') {
       realRecord.avatarPrivacy = req.body.avatarPrivacy;
     }
     saveDatabase();
   }
-  res.redirect(`/profile/${req.currentUser.id}`);
+  res.redirect(`/profile/${req.currentUser.id}?privacySaved=1`);
 });
 
 app.post('/user/block/:id', requireAuth, (req, res) => {
@@ -644,7 +670,7 @@ app.get('/logout', (req, res) => {
   res.redirect('/login');
 });
 
-// --- الصفحة الرئيسية ---
+// --- الصفحة الرئيسية (صفحة الأعضاء) ---
 app.get('/', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
   const allActiveUsers = getAllUsers().filter(
@@ -674,11 +700,12 @@ app.get('/', requireAuth, (req, res) => {
     users: usersWithMatch,
     governorates: Array.from(governoratesSet),
     currentUser,
-    inboxCount: req.inboxCount
+    inboxCount: req.inboxCount,
+    quizSaved: req.query.quizSaved === '1'
   });
 });
 
-// --- اختبار التوافق الذكي ---
+// --- اختبار التوافق الذكي (يعود لصفحة الأعضاء بعد الحفظ) ---
 app.get('/quiz', requireAuth, (req, res) => {
   res.render('quiz', {
     currentUser: req.currentUser,
@@ -700,7 +727,73 @@ app.post('/quiz', requireAuth, (req, res) => {
     };
     saveDatabase();
   }
-  res.redirect('/quiz?saved=1');
+  res.redirect('/?quizSaved=1');
+});
+
+// --- مجموعات الشات بإشراف الأدمن ---
+app.get('/groups', requireAuth, (req, res) => {
+  const approvedGroups = chatGroups.filter(g => g.status === 'approved');
+  const myPendingGroups = chatGroups.filter(g => g.status === 'pending' && g.creatorId === req.currentUser.id);
+  res.render('groups', {
+    currentUser: req.currentUser,
+    inboxCount: req.inboxCount,
+    groups: approvedGroups,
+    myPendingGroups,
+    created: req.query.created === '1',
+    errorMsg: req.query.err ? decodeURIComponent(req.query.err) : null
+  });
+});
+
+app.post('/groups/create', requireAuth, createRateLimiter(15 * 60 * 1000, 6, 'محاولات إنشاء مجموعات كثيرة، انتظر قليلاً.'), (req, res) => {
+  const title = (req.body.title || '').trim().slice(0, 80);
+  const topic = (req.body.topic || '').trim().slice(0, 240);
+  if (title.length < 3) {
+    return res.redirect('/groups?err=' + encodeURIComponent('يرجى كتابة اسم واضح للمجموعة.'));
+  }
+
+  chatGroups.unshift({
+    id: 'GRP-' + Date.now(),
+    title,
+    topic: topic || 'مجموعة تعارف جاد وتبادل آراء تحت إشراف الإدارة',
+    creatorId: req.currentUser.id,
+    creatorName: req.currentUser.name,
+    creatorCode: req.currentUser.memberCode,
+    members: [req.currentUser.id],
+    messages: [],
+    status: 'pending',
+    createdAt: new Date().toLocaleString('ar-EG')
+  });
+  saveDatabase();
+  res.redirect('/groups?created=1');
+});
+
+app.post('/groups/:id/join', requireAuth, (req, res) => {
+  const grp = chatGroups.find(g => g.id === req.params.id && g.status === 'approved');
+  if (grp && !grp.members.includes(req.currentUser.id)) {
+    grp.members.push(req.currentUser.id);
+    saveDatabase();
+  }
+  res.redirect('/groups');
+});
+
+app.post('/groups/:id/message', requireAuth, createRateLimiter(60 * 1000, 35, 'تم إرسال رسائل كثيرة في المجموعة.'), (req, res) => {
+  const grp = chatGroups.find(g => g.id === req.params.id && g.status === 'approved');
+  const text = (req.body.message || '').trim().slice(0, 1000);
+  if (!grp || !text) return res.redirect('/groups');
+
+  if (!grp.members.includes(req.currentUser.id)) {
+    grp.members.push(req.currentUser.id);
+  }
+  grp.messages.push({
+    id: 'MSG-' + Date.now(),
+    senderId: req.currentUser.id,
+    senderName: req.currentUser.name,
+    senderCode: req.currentUser.memberCode,
+    text,
+    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  });
+  saveDatabase();
+  res.redirect('/groups');
 });
 
 // --- باقات VIP ---
@@ -719,20 +812,27 @@ app.get('/vip', requireAuth, (req, res) => {
 });
 
 app.post('/vip/submit-receipt', requireAuth, createRateLimiter(15 * 60 * 1000, 10, 'محاولات رفع إيصال كثيرة، انتظر قليلاً.'), async (req, res) => {
-  const senderPhone = (req.body.senderPhone || '').trim().slice(0, 20);
+  const senderPhone = (req.body.senderPhone || '').trim();
   const amount = '199';
   const receiptBase64 = saveAvatarFromBase64((req.body.receiptBase64 || '').trim());
 
-  if (!receiptBase64) {
-    return res.redirect('/vip?err=' + encodeURIComponent('يرجى رفع صورة واضحة (JPG أو PNG أو WEBP) لإيصال التحويل على رقم 01151142575.'));
-  }
-
-  const aiCheck = await verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount);
-
-  if (!aiCheck.valid) {
+  if (!isValidEgyptianMobile(senderPhone)) {
     return res.redirect(
       '/vip?err=' +
-        encodeURIComponent(`تعذر اعتماد الصورة بالذكاء الاصطناعي (${aiCheck.note}). يرجى رفع صورة إيصال تحويل واضحة.`)
+        encodeURIComponent('يرجى إدخال رقم موبايل مصري صحيح مكون من 11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015.')
+    );
+  }
+
+  if (!receiptBase64) {
+    return res.redirect('/vip?err=' + encodeURIComponent('يرجى رفع صورة واضحة لإيصال التحويل على الرقم الموضح.'));
+  }
+
+  const checkResult = await verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount);
+
+  if (!checkResult.valid) {
+    return res.redirect(
+      '/vip?err=' +
+        encodeURIComponent('تعذر قبول صورة الإيصال، يرجى رفع صورة واضحة لإيصال التحويل.')
     );
   }
 
@@ -741,13 +841,13 @@ app.post('/vip/submit-receipt', requireAuth, createRateLimiter(15 * 60 * 1000, 1
     userId: req.currentUser.id,
     userName: req.currentUser.name,
     memberCode: req.currentUser.memberCode,
-    senderPhone: senderPhone || 'غير محدد',
+    senderPhone,
     walletTarget: VODAFONE_ETISALAT_WALLET,
     amount,
     receiptImage: receiptBase64,
     aiVerified: true,
-    aiConfidence: aiCheck.confidence,
-    aiNote: aiCheck.note,
+    aiConfidence: checkResult.confidence,
+    aiNote: checkResult.note,
     status: 'pending',
     createdAt: new Date().toLocaleString('ar-EG')
   };
@@ -758,30 +858,25 @@ app.post('/vip/submit-receipt', requireAuth, createRateLimiter(15 * 60 * 1000, 1
   res.redirect('/vip?submitted=1');
 });
 
-// --- لوحة تحكم الإدارة (كلمة السر الافتراضية: ##ASUSF16) ---
-function getAdminToken() {
-  return crypto.createHmac('sha256', ADMIN_SECRET).update('mawadda-admin-session').digest('hex');
-}
-
-function isAdminAuthenticated(req) {
-  const cookies = parseCookies(req);
-  const token = cookies.mawadda_admin || '';
-  const expected = getAdminToken();
-  const a = Buffer.from(token);
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
+// --- لوحة تحكم الإدارة (تطلب كلمة السر في كل مرة عند الدخول / إعادة الفتح) ---
 app.get('/admin', (req, res) => {
   const currentUser = getCurrentUser(req);
-  if (!isAdminAuthenticated(req)) {
-    return res.render('admin', {
-      authenticated: false,
-      errorMsg: req.query.err ? 'رمز دخول الإدارة غير صحيح.' : null,
-      currentUser
-    });
+  return res.render('admin', {
+    authenticated: false,
+    errorMsg: req.query.err ? 'رمز دخول الإدارة غير صحيح.' : null,
+    currentUser
+  });
+});
+
+app.post('/admin/login', createRateLimiter(15 * 60 * 1000, 8, 'محاولات دخول الإدارة كثيرة جداً، انتظر 15 دقيقة.'), (req, res) => {
+  const pass = (req.body.adminPassword || '').trim();
+  const a = Buffer.from(pass);
+  const b = Buffer.from(ADMIN_SECRET);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.redirect('/admin?err=1');
   }
 
+  const currentUser = getCurrentUser(req);
   const allUsers = getAllUsers().map(({ passwordHash, ...safeUser }) => safeUser);
   const recentRegisteredUsers = allUsers.filter(u => u.isRealUser);
   const realCount = recentRegisteredUsers.length;
@@ -790,6 +885,7 @@ app.get('/admin', (req, res) => {
   const totalConversations = Object.keys(directMessages).length + Object.keys(aiChats).length;
   const pendingVipCount = vipRequests.filter(r => r.status === 'pending').length;
   const openReportsCount = userReports.filter(r => r.status === 'open').length;
+  const pendingGroupsCount = chatGroups.filter(g => g.status === 'pending').length;
 
   const govCounts = {};
   allUsers.forEach(u => {
@@ -802,6 +898,7 @@ app.get('/admin', (req, res) => {
 
   res.render('admin', {
     authenticated: true,
+    adminSecretToken: pass,
     errorMsg: null,
     currentUser,
     walletNumber: VODAFONE_ETISALAT_WALLET,
@@ -812,34 +909,31 @@ app.get('/admin', (req, res) => {
       bannedCount,
       totalConversations,
       pendingVipCount,
-      openReportsCount
+      openReportsCount,
+      pendingGroupsCount
     },
     topGovernorates,
     recentRegisteredUsers,
     vipRequests,
     userReports,
+    chatGroups,
     users: allUsers
   });
 });
 
-app.post('/admin/login', createRateLimiter(15 * 60 * 1000, 8, 'محاولات دخول الإدارة كثيرة جداً، انتظر 15 دقيقة.'), (req, res) => {
-  const pass = (req.body.adminPassword || '').trim();
+function verifyAdminSecretBody(req) {
+  const pass = String(req.body?.adminPassword || '').trim();
   const a = Buffer.from(pass);
   const b = Buffer.from(ADMIN_SECRET);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return res.redirect('/admin?err=1');
-  }
-  res.setHeader('Set-Cookie', `mawadda_admin=${getAdminToken()}; ${getCookieOptions(86400)}`);
-  res.redirect('/admin');
-});
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 app.get('/admin/logout', (req, res) => {
-  res.setHeader('Set-Cookie', `mawadda_admin=; ${getCookieOptions(0)}`);
   res.redirect('/admin');
 });
 
 app.post('/admin/vip-request', (req, res) => {
-  if (!isAdminAuthenticated(req)) return res.status(403).send('غير مصرح');
+  if (!verifyAdminSecretBody(req)) return res.status(403).send('غير مصرح');
   const { requestId, decision } = req.body;
   const reqIndex = vipRequests.findIndex(r => r.id === requestId);
   if (reqIndex !== -1) {
@@ -864,8 +958,25 @@ app.post('/admin/vip-request', (req, res) => {
   res.redirect('/admin');
 });
 
+app.post('/admin/group-action', (req, res) => {
+  if (!verifyAdminSecretBody(req)) return res.status(403).send('غير مصرح');
+  const { groupId, messageId, decision } = req.body;
+  const grpIndex = chatGroups.findIndex(g => g.id === groupId);
+  if (grpIndex !== -1) {
+    const grp = chatGroups[grpIndex];
+    if (decision === 'approve') grp.status = 'approved';
+    else if (decision === 'suspend') grp.status = 'suspended';
+    else if (decision === 'delete') chatGroups.splice(grpIndex, 1);
+    else if (decision === 'deleteMessage' && messageId) {
+      grp.messages = (grp.messages || []).filter(m => m.id !== messageId);
+    }
+    saveDatabase();
+  }
+  res.redirect('/admin');
+});
+
 app.post('/admin/report-action', (req, res) => {
-  if (!isAdminAuthenticated(req)) return res.status(403).send('غير مصرح');
+  if (!verifyAdminSecretBody(req)) return res.status(403).send('غير مصرح');
   const { reportId, decision } = req.body;
   const idx = userReports.findIndex(r => r.id === reportId);
   if (idx !== -1) {
@@ -885,7 +996,7 @@ app.post('/admin/report-action', (req, res) => {
 });
 
 app.post('/admin/action', (req, res) => {
-  if (!isAdminAuthenticated(req)) return res.status(403).send('غير مصرح');
+  if (!verifyAdminSecretBody(req)) return res.status(403).send('غير مصرح');
   const targetId = Number(req.body.userId);
   const action = req.body.action;
 
@@ -952,6 +1063,7 @@ app.get('/profile/:id', requireAuth, (req, res) => {
     matchSummary: match.summary,
     matchReasons: match.reasons,
     reported: req.query.reported === '1',
+    privacySaved: req.query.privacySaved === '1',
     inboxCount: req.inboxCount
   });
 });

@@ -3,159 +3,121 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>الملف الشخصي: <%= targetUser.name %> - منصة مودة</title>
+  <title><%= targetUser.name %> — منصة مودة للزواج الذكي</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <header class="navbar">
-    <a href="/" class="brand">
-      <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="64" height="64" rx="16" fill="url(#profLogo)"/>
-        <path d="M26 22C20.5 22 16 26.5 16 32C16 37.5 20.5 42 26 42C29.2 42 32 40.5 33.8 38.1C32 36.4 31 34.3 31 32C31 29.7 32 27.6 33.8 25.9C32 23.5 29.2 22 26 22Z" stroke="white" stroke-width="3"/>
-        <path d="M38 22C43.5 22 48 26.5 48 32C48 37.5 43.5 42 38 42C34.8 42 32 40.5 30.2 38.1C32 36.4 33 34.3 33 32C33 29.7 32 27.6 30.2 25.9C32 23.5 34.8 22 38 22Z" stroke="#FDE68A" stroke-width="3"/>
-        <circle cx="32" cy="32" r="2.8" fill="#FDE68A"/>
-        <defs>
-          <linearGradient id="profLogo" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#2D5A4C"/>
-            <stop offset="1" stop-color="#B7883E"/>
-          </linearGradient>
-        </defs>
-      </svg>
-      <div class="brand-text">
-        <h1>مودة تك</h1>
-        <span>الملف الشخصي للعضو</span>
-      </div>
-    </a>
-
-    <div class="nav-actions">
-      <a href="/quiz" class="btn btn-outline">🧠 اختبار التوافق</a>
-      <a href="/inbox" class="btn btn-outline">📥 رسائلي</a>
-      <a href="/" class="btn btn-outline">◀ العودة للأعضاء</a>
+    <div class="nav-brand">
+      <a href="/" class="logo">مودة <span>تك</span></a>
     </div>
+    <nav class="nav-links">
+      <a href="/">الأعضاء</a>
+      <a href="/groups">المجموعات</a>
+      <a href="/quiz">اختبار التوافق</a>
+      <a href="/inbox">الرسائل (<%= inboxCount %>)</a>
+      <a href="/vip">VIP</a>
+    </nav>
   </header>
 
-  <main class="container">
-    <div class="profile-box">
-      <div class="profile-header">
-        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-          <% if (targetUser.avatar) { %>
-            <img src="<%= targetUser.avatar %>" alt="<%= targetUser.name %>" style="width:86px; height:86px; border-radius:50%; object-fit:cover; border:3px solid var(--primary);">
-          <% } else { %>
-            <div style="width:86px; height:86px; border-radius:50%; background:linear-gradient(135deg, #2D5A4C, #B7883E); color:#fff; display:flex; align-items:center; justify-content:center; font-size:2rem; font-weight:800;">
-              <%= targetUser.name.charAt(0) %>
-            </div>
-          <% } %>
+  <main class="container" style="max-width: 780px; margin: 28px auto; padding: 0 16px;">
+    <% if (reported) { %>
+      <div class="card" style="padding: 12px 16px; margin-bottom: 16px; border: 1px solid #10b981;">
+        تم إرسال البلاغ إلى الإدارة للمراجعة.
+      </div>
+    <% } %>
 
-          <div>
-            <span class="member-id-badge">
-              رقم العضوية: <%= targetUser.memberCode %>
-              <% if (targetUser.verified) { %> <span style="color:#0284c7;">• حساب موثق ✓</span> <% } %>
-              <% if (targetUser.isVip) { %> • عضو VIP 👑 <% } %>
-            </span>
-            <h2 style="font-size:1.65rem; margin-top:6px; color:var(--secondary);"><%= targetUser.name %></h2>
-            <p style="color:var(--muted);"><%= targetUser.job %> • <%= targetUser.city %> • 👁️ المشاهدات: <%= targetUser.profileViews %></p>
-          </div>
-        </div>
+    <% if (privacySaved) { %>
+      <div class="card" style="padding: 12px 16px; margin-bottom: 16px; border: 1px solid #10b981;">
+        تم تحديث إعدادات الصورة والخصوصية بنجاح.
+      </div>
+    <% } %>
 
-        <div style="text-align:center;">
-          <div class="match-pill" style="font-size:1.05rem; padding:8px 18px;">
-            نسبة التوافق الذكي: <%= matchScore %>%
+    <div class="card" style="padding: 24px;">
+      <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+        <% if (targetUser.avatar) { %>
+          <img src="<%= targetUser.avatar %>" alt="<%= targetUser.name %>" style="width:92px; height:92px; border-radius:50%; object-fit:cover;">
+        <% } else { %>
+          <div style="width:92px; height:92px; border-radius:50%; background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:2rem;">
+            👤
           </div>
+        <% } %>
+
+        <div>
+          <h2 style="margin:0 0 6px;"><%= targetUser.name %> (<%= targetUser.memberCode %>)</h2>
+          <div><%= targetUser.gender %> — <%= targetUser.age %> سنة — <%= targetUser.city %></div>
+          <div>الوظيفة: <strong><%= targetUser.job || 'غير محددة' %></strong></div>
+          <div>نسبة التوافق: <strong><%= matchScore %>%</strong></div>
         </div>
       </div>
 
-      <% if (targetUser.id !== currentUser.id) { %>
-        <div style="background:#f2f7f4; border:1px solid rgba(45,90,76,0.25); padding:14px 16px; border-radius:14px; margin-bottom:20px;">
-          <strong style="color:var(--primary); display:block; margin-bottom:4px;">🧠 تحليل التوافق الذكي معك:</strong>
-          <span><%= matchSummary %></span>
-        </div>
+      <% if (targetUser.avatarHiddenByPrivacy) { %>
+        <p style="color:#94a3b8;">الصورة الشخصية مقيدة بإعداد الخصوصية لهذا العضو.</p>
       <% } %>
 
-      <% if (targetUser.id === currentUser.id) { %>
-        <form id="avatarUpdateForm" action="/profile/avatar" method="POST" style="background:#f2f7f4; border:1px solid rgba(45,90,76,0.25); padding:12px 16px; border-radius:12px; margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-          <span style="font-weight:700; color:var(--primary); font-size:0.9rem;">📷 تحديث صورتك الشخصية:</span>
-          <input type="file" accept="image/*" onchange="uploadNewProfileAvatar(event)" style="font-size:0.85rem;">
-          <input type="hidden" name="avatarBase64" id="newAvatarBase64">
+      <p><strong>نبذة:</strong> <%= targetUser.bio %></p>
+      <% if (matchSummary) { %>
+        <p><strong>ملخص التوافق:</strong> <%= matchSummary %></p>
+      <% } %>
+
+      <% if (targetUser.id !== currentUser.id) { %>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:18px;">
+          <a href="/chat/<%= targetUser.id %>" class="btn btn-primary">بدء محادثة</a>
+
+          <form action="/user/block/<%= targetUser.id %>" method="POST" onsubmit="return confirm('هل تريد حظر هذا العضو؟');">
+            <button type="submit" class="btn btn-outline">حظر العضو</button>
+          </form>
+
+          <form action="/user/report/<%= targetUser.id %>" method="POST" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" name="reason" required maxlength="300" placeholder="">
+            <button type="submit" class="btn btn-outline">إبلاغ الإدارة</button>
+          </form>
+        </div>
+      <% } else { %>
+        <hr style="margin:20px 0; border-color:rgba(148,163,184,0.2);">
+        <h3 style="margin-top:0;">إعدادات الصورة والخصوصية</h3>
+        <form action="/profile/avatar" method="POST" id="avatarPrivacyForm">
+          <div class="form-group">
+            <label>صلاحية ظهور الصورة الشخصية</label>
+            <select name="avatarPrivacy">
+              <option value="all" <%= currentUser.avatarPrivacy === 'all' ? 'selected' : '' %>>ظاهرة لجميع الأعضاء</option>
+              <option value="compatible" <%= currentUser.avatarPrivacy === 'compatible' ? 'selected' : '' %>>للمتوافقين (75% فأكثر) أو VIP فقط</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>تغيير الصورة الشخصية (اختياري)</label>
+            <input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp">
+            <input type="hidden" name="avatarBase64" id="avatarBase64Input">
+          </div>
+
+          <div class="form-group">
+            <label style="display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" name="removeAvatar" value="1">
+              <span>إزالة الصورة الشخصية الحالية</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary">حفظ إعدادات الصورة</button>
         </form>
-      <% } %>
-
-      <div class="info-grid">
-        <div class="info-item">
-          <small>العمر</small>
-          <strong><%= targetUser.age %> سنة</strong>
-        </div>
-        <div class="info-item">
-          <small>النوع</small>
-          <strong><%= targetUser.gender %></strong>
-        </div>
-        <div class="info-item">
-          <small>الشريك المطلوب</small>
-          <strong><%= targetUser.seeking %></strong>
-        </div>
-        <div class="info-item">
-          <small>نمط الحياة</small>
-          <strong><%= targetUser.preferences.lifestyle %></strong>
-        </div>
-        <div class="info-item">
-          <small>مستوى الطموح</small>
-          <strong><%= targetUser.preferences.ambition %></strong>
-        </div>
-        <div class="info-item">
-          <small>التوجه الأسري</small>
-          <strong><%= targetUser.preferences.family %></strong>
-        </div>
-      </div>
-
-      <div style="margin-bottom:20px;">
-        <h4 style="color:var(--primary); margin-bottom:6px;">نبذة تعريفية:</h4>
-        <p style="background:rgba(255,255,255,0.85); padding:14px; border-radius:12px; border:1px solid var(--border);"><%= targetUser.bio %></p>
-      </div>
-
-      <div style="margin-bottom:26px;">
-        <h4 style="color:var(--primary); margin-bottom:6px;">الطباع الشخصية:</h4>
-        <p style="background:rgba(255,255,255,0.85); padding:14px; border-radius:12px; border:1px solid var(--border);"><%= targetUser.personality %></p>
-      </div>
-
-      <% if (targetUser.id !== currentUser.id) { %>
-        <div style="display:flex; gap:12px; flex-wrap:wrap;">
-          <a href="/chat/<%= targetUser.id %>" class="btn btn-primary" style="flex:1; padding:13px; font-size:1rem;">
-            ابدأ محادثة شات مباشرة مع <%= targetUser.name %> 💬
-          </a>
-          <a href="/" class="btn btn-outline" style="padding:13px 20px;">تصفح أعضاء آخرين</a>
-        </div>
       <% } %>
     </div>
   </main>
 
   <script>
-    function uploadNewProfileAvatar(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          const canvas = document.createElement('canvas');
-          const maxSize = 320;
-          let w = img.width;
-          let h = img.height;
-          if (w > h) {
-            if (w > maxSize) { h *= maxSize / w; w = maxSize; }
-          } else {
-            if (h > maxSize) { w *= maxSize / h; h = maxSize; }
-          }
-          canvas.width = w;
-          canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          document.getElementById('newAvatarBase64').value = canvas.toDataURL('image/jpeg', 0.85);
-          document.getElementById('avatarUpdateForm').submit();
+    const avatarFileInput = document.getElementById('avatarFileInput');
+    const avatarBase64Input = document.getElementById('avatarBase64Input');
+    if (avatarFileInput && avatarBase64Input) {
+      avatarFileInput.addEventListener('change', () => {
+        const file = avatarFileInput.files && avatarFileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          avatarBase64Input.value = reader.result;
         };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
+        reader.readAsDataURL(file);
+      });
     }
   </script>
-
-  <%- include('partials/widgets') %>
 </body>
 </html>

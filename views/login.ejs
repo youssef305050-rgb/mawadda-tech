@@ -41,19 +41,18 @@
     <% } %>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start;">
-      <!-- بطاقة تسجيل الدخول -->
       <div class="card" style="padding: 24px;">
         <h2 style="margin-top: 0;">تسجيل الدخول</h2>
         <form action="/signin" method="POST">
           <div class="form-group">
             <label>الاسم أو البريد الإلكتروني أو رقم العضوية</label>
-            <input type="text" name="identifier" required placeholder="أدخل الاسم أو البريد الإلكتروني أو كود العضوية">
+            <input type="text" name="identifier" required placeholder="">
           </div>
 
           <div class="form-group">
             <label>الرقم السري</label>
             <div style="position: relative; display: flex; align-items: center;">
-              <input type="password" name="password" id="signinPassInput" required placeholder="أدخل الرقم السري" style="width: 100%; padding-left: 42px;">
+              <input type="password" name="password" id="signinPassInput" required style="width: 100%; padding-left: 42px;">
               <button type="button" onclick="togglePasswordInput('signinPassInput', this)" aria-label="إظهار أو إخفاء كلمة السر"
                 style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
             </div>
@@ -63,34 +62,31 @@
         </form>
       </div>
 
-      <!-- بطاقة إنشاء حساب جديد بخيارين -->
       <div class="card" style="padding: 24px;">
         <h2 style="margin-top: 0;">إنشاء حساب جديد</h2>
 
-        <!-- أزرار اختيار طريقة التسجيل -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px;">
           <button type="button" id="btnModeDirect" class="btn btn-primary" onclick="setSignupMode('direct')">
-            الخيار الأول: بالاسم والبيانات
+            الخيار الأول: الاسم والبيانات
           </button>
           <button type="button" id="btnModeEmail" class="btn btn-outline" onclick="setSignupMode('email')">
-            الخيار الثاني: بالبريد الإلكتروني
+            الخيار الثاني: البريد الإلكتروني
           </button>
         </div>
 
         <form action="/login" method="POST" id="signupForm">
           <input type="hidden" name="signupMode" id="signupModeInput" value="direct">
 
-          <!-- خطوة الخيار الثاني: البريد الإلكتروني وكلمة السر الحقيقية أولاً -->
           <div id="emailStepBox" style="display: none;">
             <div class="form-group">
               <label>البريد الإلكتروني الحقيقي</label>
-              <input type="email" name="email" id="emailInput" placeholder="أدخل بريدك الإلكتروني الحقيقي (مثل Gmail أو Yahoo)">
+              <input type="email" name="email" id="emailInput" placeholder="">
             </div>
 
             <div class="form-group">
               <label>كلمة السر (4 أحرف أو أرقام على الأقل)</label>
               <div style="position: relative; display: flex; align-items: center;">
-                <input type="password" id="emailStepPassInput" minlength="4" placeholder="أدخل كلمة سر حقيقية" style="width: 100%; padding-left: 42px;">
+                <input type="password" id="emailStepPassInput" minlength="4" style="width: 100%; padding-left: 42px;">
                 <button type="button" onclick="togglePasswordInput('emailStepPassInput', this)" aria-label="إظهار أو إخفاء كلمة السر"
                   style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
               </div>
@@ -101,7 +97,6 @@
             </button>
           </div>
 
-          <!-- الحقول الأساسية (تظهر مباشرة في الخيار الأول، أو بعد إدخال الإيميل وكلمة السر في الخيار الثاني) -->
           <div id="profileFieldsBox">
             <div class="form-group">
               <label>الاسم الحقيقي (ثنائي على الأقل)</label>
@@ -111,7 +106,7 @@
             <div class="form-group" id="directPassGroup">
               <label>الرقم السري (4 أحرف أو أرقام على الأقل)</label>
               <div style="position: relative; display: flex; align-items: center;">
-                <input type="password" name="password" id="directPassInput" minlength="4" required placeholder="أدخل الرقم السري" style="width: 100%; padding-left: 42px;">
+                <input type="password" name="password" id="directPassInput" minlength="4" required style="width: 100%; padding-left: 42px;">
                 <button type="button" onclick="togglePasswordInput('directPassInput', this)" aria-label="إظهار أو إخفاء كلمة السر"
                   style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
               </div>
