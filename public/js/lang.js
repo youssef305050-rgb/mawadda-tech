@@ -36,38 +36,42 @@
     const style = document.createElement('style');
     style.id = 'mw-lang-style';
     style.textContent = `
-      .mw-lang-switcher-wrap {
+      #mwFloatingLangWidget {
+        position: fixed !important;
+        top: 68px !important;
+        left: 16px !important;
         display: inline-flex !important;
         align-items: center !important;
         gap: 6px !important;
-        background: #ffffff !important;
+        background: rgba(255, 255, 255, 0.96) !important;
+        backdrop-filter: blur(10px) !important;
         border: 1.5px solid rgba(22, 101, 52, 0.35) !important;
         border-radius: 999px !important;
-        padding: 5px 12px !important;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08) !important;
-        color: #14532d !important;
+        padding: 6px 12px !important;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14) !important;
+        color: #166534 !important;
         font-family: inherit !important;
         font-size: 0.88rem !important;
         font-weight: 700 !important;
-        z-index: 99999 !important;
+        z-index: 2147483646 !important;
+        visibility: visible !important;
+        opacity: 1 !important;
       }
-      .mw-lang-switcher-wrap select {
+      #mwFloatingLangWidget select {
         appearance: auto !important;
         -webkit-appearance: menulist !important;
         background: transparent !important;
         color: #0f172a !important;
         border: none !important;
         outline: none !important;
-        font-size: 0.86rem !important;
+        font-size: 0.85rem !important;
         font-weight: 700 !important;
         cursor: pointer !important;
-        max-width: 155px !important;
-        padding: 2px 4px !important;
-      }
-      .mw-lang-floating-corner {
-        position: fixed !important;
-        bottom: 18px !important;
-        left: 18px !important;
+        max-width: 145px !important;
+        padding: 0 2px !important;
+        display: inline-block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
       }
       .goog-te-banner-frame.skiptranslate,
       .goog-te-balloon-frame,
@@ -102,24 +106,27 @@
     if (combo) {
       combo.value = langCode;
       combo.dispatchEvent(new Event('change'));
-    } else if (tries < 15) {
+    } else if (tries < 20) {
       setTimeout(() => triggerGoogleTranslate(langCode, tries + 1), 300);
     }
   }
 
   function mountSwitcher() {
+    if (!document.body) return;
     injectStyles();
+
     const saved = localStorage.getItem(LANG_STORAGE_KEY) || 'ar';
     applyDirection(saved);
 
-    if (!document.getElementById('mwLangSelect')) {
+    if (!document.getElementById('mwFloatingLangWidget')) {
       const box = document.createElement('div');
-      box.className = 'mw-lang-switcher-wrap';
+      box.id = 'mwFloatingLangWidget';
       box.title = 'تغيير لغة الموقع';
 
       const icon = document.createElement('span');
       icon.textContent = '🌐';
-      icon.style.fontSize = '1rem';
+      icon.style.fontSize = '1.05rem';
+      icon.style.lineHeight = '1';
 
       const select = document.createElement('select');
       select.id = 'mwLangSelect';
@@ -135,14 +142,7 @@
 
       box.appendChild(icon);
       box.appendChild(select);
-
-      const headerSlot = document.getElementById('mw-lang-slot') || document.querySelector('.nav-links') || document.querySelector('.navbar');
-      if (headerSlot) {
-        headerSlot.appendChild(box);
-      } else {
-        box.classList.add('mw-lang-floating-corner');
-        document.body.appendChild(box);
-      }
+      document.body.appendChild(box);
 
       select.addEventListener('change', () => {
         const chosen = select.value;
