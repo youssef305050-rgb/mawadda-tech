@@ -46,7 +46,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        background: rgba(15, 23, 42, 0.85);
+        background: rgba(15, 23, 42, 0.88);
         border: 1px solid rgba(148, 163, 184, 0.45);
         border-radius: 10px;
         padding: 5px 10px;
@@ -62,6 +62,7 @@
         font-size: 0.88rem;
         cursor: pointer;
         max-width: 190px;
+        appearance: auto !important;
       }
       .mw-lang-floating {
         position: fixed;

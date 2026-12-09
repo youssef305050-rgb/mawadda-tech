@@ -3,8 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>باقة VIP — منصة مودة للزواج الذكي</title>
+  <title>باقة VIP — منصة مودة</title>
   <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .mw-error-box {
+      background: #fef2f2;
+      border: 2px solid #dc2626;
+      color: #7f1d1d;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+  </style>
 </head>
 <body>
   <header class="navbar">
@@ -27,21 +39,21 @@
       <p>عدد المحادثات الجديدة التي بدأتها اليوم: <strong><%= usedToday %></strong></p>
 
       <% if (submitted) { %>
-        <div style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #d1fae5; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px;">
+        <div style="background: #ecfdf5; border: 2px solid #059669; color: #065f46; padding: 12px 16px; border-radius: 12px; font-weight: 700; margin-bottom: 14px;">
           تم استلام طلب الترقية وإرسال صورة الإيصال للمراجعة الإدارية بنجاح.
         </div>
       <% } %>
 
       <% if (errorMsg) { %>
-        <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #fecaca; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px;">
-          <%= errorMsg %>
+        <div class="mw-error-box" role="alert">
+          ⚠️ <%= errorMsg %>
         </div>
       <% } %>
 
       <form action="/vip/submit-receipt" method="POST" id="vipReceiptForm">
         <div class="form-group">
           <label>رقم الموبايل المحوّل منه (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015)</label>
-          <input type="tel" name="senderPhone" id="senderPhoneInput" pattern="^(010|011|012|015)[0-9]{8}$" maxlength="11" required placeholder="">
+          <input type="tel" name="senderPhone" id="senderPhoneInput" pattern="^(010|011|012|015)[0-9]{8}$" maxlength="11" required>
         </div>
 
         <div class="form-group">
@@ -68,6 +80,7 @@
     <% } %>
   </main>
 
+  <script src="/js/lang.js"></script>
   <script>
     const fileInput = document.getElementById('receiptFileInput');
     const base64Input = document.getElementById('receiptBase64Input');
