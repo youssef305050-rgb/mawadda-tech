@@ -699,61 +699,98 @@ app.post('/quiz', requireAuth, (req, res) => {
 });
 
 app.get('/groups', requireAuth, (req, res) => {
-  const approvedGroups = chatGroups.filter(g => g.status === 'approved');
-  const myPendingGroups = chatGroups.filter(g => g.status === 'pending' && g.creatorId === req.currentUser.id);
+  const uid = Number(req.currentUser.id);
+  const availableGroups = chatGroups.filter(g => {
+    if (g.status === 'suspended') return false;
+    if (g.privacy === 'friends') {
+      return g.creatorId === uid || (g.members || []).includes(uid);
+    }
+    return true;
+  });
+
+  const availableFriends = getAllUsers()
+    .filter(u => u.id !== uid && !u.isBanned && !isBlockedBetween(req.currentUser, u))
+    .slice(0, 60);
+
   res.render('groups', {
     currentUser: req.currentUser,
     inboxCount: req.inboxCount,
-    groups: approvedGroups,
-    myPendingGroups,
+    groups: availableGroups,
+    availableFriends,
     created: req.query.created === '1',
     errorMsg: req.query.err ? decodeURIComponent(req.query.err) : null
   });
 });
 
-app.post('/groups/create', requireAuth, createRateLimiter(15 * 60 * 1000, 6, 'محاولات إنشاء مجموعات كثيرة، انتظر قليلاً.'), (req, res) => {
+app.post('/groups/create', requireAuth, createRateLimiter(15 * 60 * 1000, 10, 'محاولات إنشاء مجموعات كثيرة، انتظر قليلاً.'), (req, res) => {
   const title = (req.body.title || '').trim().slice(0, 80);
   const topic = (req.body.topic || '').trim().slice(0, 240);
+  const privacy = req.body.privacy === 'public' ? 'public' : 'friends';
+
   if (title.length < 3) {
     return res.redirect('/groups?err=' + encodeURIComponent('يرجى كتابة اسم واضح للمجموعة.'));
   }
 
+  let rawInvited = req.body.invitedIds || [];
+  if (!Array.isArray(rawInvited)) rawInvited = [rawInvited];
+  const memberSet = new Set([Number(req.currentUser.id)]);
+  rawInvited.forEach(idVal => {
+    const num = Number(idVal);
+    if (num) memberSet.add(num);
+  });
+
   chatGroups.unshift({
     id: 'GRP-' + Date.now(),
     title,
-    topic: topic || 'مجموعة تعارف جاد وتبادل آراء تحت إشراف الإدارة',
-    creatorId: req.currentUser.id,
+    topic: topic || 'مجموعة محادثة وتعارف جاد مع الأصدقاء تحت إشراف الإدارة',
+    privacy,
+    creatorId: Number(req.currentUser.id),
     creatorName: req.currentUser.name,
     creatorCode: req.currentUser.memberCode,
-    members: [req.currentUser.id],
+    members: Array.from(memberSet),
     messages: [],
-    status: 'pending',
+    status: 'approved',
     createdAt: new Date().toLocaleString('ar-EG')
   });
   saveDatabase();
   res.redirect('/groups?created=1');
 });
 
+app.post('/groups/:id/invite', requireAuth, (req, res) => {
+  const grp = chatGroups.find(g => g.id === req.params.id && g.creatorId === Number(req.currentUser.id));
+  const friendId = Number(req.body.friendId);
+  if (grp && friendId && !grp.members.includes(friendId)) {
+    grp.members.push(friendId);
+    saveDatabase();
+  }
+  res.redirect('/groups');
+});
+
 app.post('/groups/:id/join', requireAuth, (req, res) => {
-  const grp = chatGroups.find(g => g.id === req.params.id && g.status === 'approved');
-  if (grp && !grp.members.includes(req.currentUser.id)) {
-    grp.members.push(req.currentUser.id);
+  const grp = chatGroups.find(g => g.id === req.params.id && g.status !== 'suspended' && g.privacy !== 'friends');
+  if (grp && !grp.members.includes(Number(req.currentUser.id))) {
+    grp.members.push(Number(req.currentUser.id));
     saveDatabase();
   }
   res.redirect('/groups');
 });
 
 app.post('/groups/:id/message', requireAuth, createRateLimiter(60 * 1000, 35, 'تم إرسال رسائل كثيرة في المجموعة.'), (req, res) => {
-  const grp = chatGroups.find(g => g.id === req.params.id && g.status === 'approved');
+  const uid = Number(req.currentUser.id);
+  const grp = chatGroups.find(g => g.id === req.params.id && g.status !== 'suspended');
   const text = (req.body.message || '').trim().slice(0, 1000);
   if (!grp || !text) return res.redirect('/groups');
 
-  if (!grp.members.includes(req.currentUser.id)) {
-    grp.members.push(req.currentUser.id);
+  if (grp.privacy === 'friends' && grp.creatorId !== uid && !(grp.members || []).includes(uid)) {
+    return res.redirect('/groups');
+  }
+
+  if (!grp.members.includes(uid)) {
+    grp.members.push(uid);
   }
   grp.messages.push({
     id: 'MSG-' + Date.now(),
-    senderId: req.currentUser.id,
+    senderId: uid,
     senderName: req.currentUser.name,
     senderCode: req.currentUser.memberCode,
     text,

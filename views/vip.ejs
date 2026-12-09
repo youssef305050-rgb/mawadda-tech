@@ -6,24 +6,118 @@
   <title>باقة VIP — منصة مودة</title>
   <link rel="stylesheet" href="/css/style.css">
   <style>
+    :root {
+      --mw-emerald: #166534;
+      --mw-emerald-light: #15803d;
+      --mw-gold: #b45309;
+    }
+    body {
+      color: #0f172a !important;
+    }
+    .mw-topbar {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(22, 101, 52, 0.15);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+    .mw-brand-logo {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--mw-emerald);
+      text-decoration: none;
+    }
+    .mw-brand-logo span {
+      color: var(--mw-gold);
+    }
+    .mw-nav-links {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mw-nav-links a {
+      text-decoration: none;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 7px 14px;
+      border-radius: 10px;
+    }
+    .mw-nav-links a:hover {
+      background: #f0fdf4;
+      color: var(--mw-emerald);
+    }
+    .mw-vip-shell {
+      max-width: 760px;
+      margin: 32px auto;
+      padding: 0 16px 54px;
+    }
+    .mw-vip-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(16px);
+      border: 1.5px solid rgba(180, 83, 9, 0.25);
+      border-radius: 22px;
+      padding: 30px;
+      box-shadow: 0 14px 36px rgba(20, 83, 45, 0.08);
+      margin-bottom: 22px;
+    }
+    .mw-wallet-banner {
+      background: linear-gradient(135deg, #f0fdf4, #fffbeb);
+      border: 1.5px solid rgba(22, 101, 52, 0.25);
+      border-radius: 16px;
+      padding: 18px;
+      margin: 18px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .mw-input-field {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+    .mw-btn-primary {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--mw-emerald), var(--mw-emerald-light));
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 1.02rem;
+      cursor: pointer;
+    }
     .mw-error-box {
       background: #fef2f2;
       border: 2px solid #dc2626;
       color: #7f1d1d;
-      padding: 12px 16px;
+      padding: 14px 16px;
       border-radius: 12px;
-      font-size: 1.02rem;
+      font-size: 1rem;
       font-weight: 700;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
   </style>
 </head>
 <body>
-  <header class="navbar">
-    <div class="nav-brand">
-      <a href="/" class="logo">مودة <span>تك</span></a>
-    </div>
-    <nav class="nav-links">
+  <header class="mw-topbar">
+    <a href="/" class="mw-brand-logo">مودة <span>تك</span></a>
+    <nav class="mw-nav-links" id="mw-lang-slot">
       <a href="/">الأعضاء</a>
       <a href="/groups">المجموعات</a>
       <a href="/quiz">اختبار التوافق</a>
@@ -32,48 +126,65 @@
     </nav>
   </header>
 
-  <main class="container" style="max-width: 780px; margin: 28px auto; padding: 0 16px;">
-    <div class="card" style="padding: 24px; margin-bottom: 20px;">
-      <h1 style="margin-top: 0;">ترقية العضوية إلى VIP</h1>
-      <p>الرسوم المطلوبة للباقة: <strong>199 جنيه</strong> على المحفظة المعتمدة: <strong><%= walletNumber %></strong></p>
-      <p>عدد المحادثات الجديدة التي بدأتها اليوم: <strong><%= usedToday %></strong></p>
+  <main class="mw-vip-shell">
+    <div class="mw-vip-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <h1 style="margin: 0; font-size: 1.6rem; color: var(--mw-emerald);">ترقية العضوية إلى VIP</h1>
+        <span style="background: #fffbeb; color: var(--mw-gold); border: 1px solid #fde68a; padding: 5px 14px; border-radius: 999px; font-weight: 800;">199 جنيه مصري</span>
+      </div>
+
+      <p style="color: #475569; margin-top: 10px; line-height: 1.6;">
+        تمنحك عضوية VIP محادثات يومية غير محدودة، أولوية الظهور، وإمكانية مشاهدة الصور المقيدة بالخصوصية.
+      </p>
+
+      <div class="mw-wallet-banner">
+        <div>
+          <div style="font-size: 0.88rem; color: #475569; font-weight: 600;">رقم محفظة التحويل (فودافون كاش / اتصالات كاش):</div>
+          <div id="walletNumText" style="font-size: 1.35rem; font-weight: 800; color: var(--mw-emerald); letter-spacing: 1px;"><%= walletNumber %></div>
+        </div>
+        <button type="button" onclick="copyWalletNumber()" style="padding: 8px 16px; border-radius: 10px; border: 1.5px solid var(--mw-emerald); background: #ffffff; color: var(--mw-emerald); font-weight: 700; cursor: pointer;">
+          نسخ الرقم
+        </button>
+      </div>
+
+      <div style="margin-bottom: 16px; font-size: 0.92rem; color: #475569;">
+        عدد المحادثات الجديدة التي بدأتها اليوم: <strong><%= usedToday %></strong>
+      </div>
 
       <% if (submitted) { %>
-        <div style="background: #ecfdf5; border: 2px solid #059669; color: #065f46; padding: 12px 16px; border-radius: 12px; font-weight: 700; margin-bottom: 14px;">
+        <div style="background: #ecfdf5; border: 2px solid #059669; color: #065f46; padding: 14px 16px; border-radius: 12px; font-weight: 700; margin-bottom: 16px;">
           تم استلام طلب الترقية وإرسال صورة الإيصال للمراجعة الإدارية بنجاح.
         </div>
       <% } %>
 
       <% if (errorMsg) { %>
-        <div class="mw-error-box" role="alert">
-          ⚠️ <%= errorMsg %>
-        </div>
+        <div class="mw-error-box" role="alert">⚠️ <%= errorMsg %></div>
       <% } %>
 
       <form action="/vip/submit-receipt" method="POST" id="vipReceiptForm">
-        <div class="form-group">
-          <label>رقم الموبايل المحوّل منه (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015)</label>
-          <input type="tel" name="senderPhone" id="senderPhoneInput" pattern="^(010|011|012|015)[0-9]{8}$" maxlength="11" required>
+        <div style="margin-bottom: 16px;">
+          <label style="display: block; font-weight: 700; margin-bottom: 6px;">رقم الموبايل المحوّل منه (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015)</label>
+          <input type="tel" name="senderPhone" id="senderPhoneInput" class="mw-input-field" pattern="^(010|011|012|015)[0-9]{8}$" maxlength="11" required>
         </div>
 
-        <div class="form-group">
-          <label>صورة إيصال التحويل (JPG أو PNG أو WEBP)</label>
-          <input type="file" id="receiptFileInput" accept="image/jpeg,image/png,image/webp" required>
+        <div style="margin-bottom: 18px;">
+          <label style="display: block; font-weight: 700; margin-bottom: 6px;">صورة إيصال التحويل (JPG أو PNG أو WEBP)</label>
+          <input type="file" id="receiptFileInput" class="mw-input-field" accept="image/jpeg,image/png,image/webp" required>
           <input type="hidden" name="receiptBase64" id="receiptBase64Input">
         </div>
 
-        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">إرسال طلب الترقية</button>
+        <button type="submit" class="mw-btn-primary">إرسال طلب الترقية</button>
       </form>
     </div>
 
     <% if (myRequests && myRequests.length > 0) { %>
-      <div class="card" style="padding: 20px;">
-        <h3 style="margin-top: 0;">طلباتي السابقة</h3>
+      <div class="mw-vip-card">
+        <h3 style="margin-top: 0; color: var(--mw-emerald);">طلباتي السابقة</h3>
         <% myRequests.forEach(r => { %>
-          <div style="border-bottom: 1px solid rgba(148,163,184,0.2); padding: 10px 0;">
+          <div style="border-bottom: 1px solid #e2e8f0; padding: 12px 0;">
             <div><strong>رقم الطلب:</strong> <%= r.id %> — <strong>المبلغ:</strong> <%= r.amount %> ج.م</div>
             <div><strong>رقم المرسل:</strong> <%= r.senderPhone %> — <strong>الحالة:</strong> <%= r.status %></div>
-            <small><%= r.createdAt %></small>
+            <small style="color: #64748b;"><%= r.createdAt %></small>
           </div>
         <% }) %>
       </div>
@@ -82,6 +193,12 @@
 
   <script src="/js/lang.js"></script>
   <script>
+    function copyWalletNumber() {
+      const txt = document.getElementById('walletNumText').textContent.trim();
+      navigator.clipboard.writeText(txt);
+      alert('تم نسخ رقم المحفظة: ' + txt);
+    }
+
     const fileInput = document.getElementById('receiptFileInput');
     const base64Input = document.getElementById('receiptBase64Input');
     const form = document.getElementById('vipReceiptForm');
@@ -101,7 +218,7 @@
       const phoneVal = (phoneInput.value || '').trim();
       if (!/^(010|011|012|015)\d{8}$/.test(phoneVal)) {
         e.preventDefault();
-        alert('يرجى إدخال رقم موبايل مصري صحيح مكون من 11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015.');
+        alert('يرجى إدخال رقم موبايل مصري ');
         phoneInput.focus();
         return;
       }
