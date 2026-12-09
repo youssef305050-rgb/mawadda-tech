@@ -3,8 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>تسجيل الدخول وإنشاء حساب — منصة مودة للزواج الذكي</title>
+  <title>تسجيل الدخول وإنشاء حساب — منصة مودة</title>
   <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .mw-error-banner {
+      background: #fef2f2;
+      border: 2px solid #dc2626;
+      color: #7f1d1d;
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+    .mw-auth-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+  </style>
 </head>
 <body>
   <header class="navbar">
@@ -16,15 +35,15 @@
     </nav>
   </header>
 
-  <main class="container" style="max-width: 960px; margin: 28px auto; padding: 0 16px;">
-    <section class="hero" style="text-align: center; margin-bottom: 24px;">
+  <main class="container" style="max-width: 980px; margin: 26px auto; padding: 0 16px;">
+    <section class="hero" style="text-align: center; margin-bottom: 22px;">
       <h1>منصة مودة للزواج الذكي</h1>
-      <p>تعارف جاد، خصوصية كاملة، وتوافق مبني على القيم والاستقرار الأسري</p>
+      <p>تعارف جاد وتوافق أسري بخصوصية كاملة</p>
     </section>
 
     <% if (errorMsg) { %>
-      <div class="alert alert-danger" style="background: rgba(239, 68, 68, 0.14); border: 1px solid #ef4444; color: #fecaca; padding: 12px 16px; border-radius: 12px; margin-bottom: 18px;">
-        <%= errorMsg %>
+      <div class="mw-error-banner" role="alert">
+        ⚠️ <%= errorMsg %>
       </div>
     <% } %>
 
@@ -34,26 +53,26 @@
           أنت مسجل حالياً باسم <strong><%= currentUser.name %></strong> — كود العضوية: <strong><%= currentUser.memberCode %></strong>
         </div>
         <div style="display: flex; gap: 8px;">
-          <a href="/" class="btn btn-primary">الدخول للمنصة</a>
+          <a href="/" class="btn btn-primary">صفحة الأعضاء</a>
           <a href="/logout" class="btn btn-outline">تسجيل الخروج</a>
         </div>
       </div>
     <% } %>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start;">
+    <div class="mw-auth-grid">
       <div class="card" style="padding: 24px;">
         <h2 style="margin-top: 0;">تسجيل الدخول</h2>
         <form action="/signin" method="POST">
           <div class="form-group">
-            <label>الاسم أو البريد الإلكتروني أو رقم العضوية</label>
-            <input type="text" name="identifier" required placeholder="">
+            <label>الاسم أو رقم العضوية</label>
+            <input type="text" name="identifier" required>
           </div>
 
           <div class="form-group">
             <label>الرقم السري</label>
             <div style="position: relative; display: flex; align-items: center;">
-              <input type="password" name="password" id="signinPassInput" required style="width: 100%; padding-left: 42px;">
-              <button type="button" onclick="togglePasswordInput('signinPassInput', this)" aria-label="إظهار أو إخفاء كلمة السر"
+              <input type="password" name="password" id="signinPass" required style="width: 100%; padding-left: 42px;">
+              <button type="button" onclick="togglePass('signinPass', this)" aria-label="إظهار أو إخفاء كلمة السر"
                 style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
             </div>
           </div>
@@ -64,144 +83,85 @@
 
       <div class="card" style="padding: 24px;">
         <h2 style="margin-top: 0;">إنشاء حساب جديد</h2>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px;">
-          <button type="button" id="btnModeDirect" class="btn btn-primary" onclick="setSignupMode('direct')">
-            الخيار الأول: الاسم والبيانات
-          </button>
-          <button type="button" id="btnModeEmail" class="btn btn-outline" onclick="setSignupMode('email')">
-            الخيار الثاني: البريد الإلكتروني
-          </button>
-        </div>
-
-        <form action="/login" method="POST" id="signupForm">
-          <input type="hidden" name="signupMode" id="signupModeInput" value="direct">
-
-          <div id="emailStepBox" style="display: none;">
-            <div class="form-group">
-              <label>البريد الإلكتروني الحقيقي</label>
-              <input type="email" name="email" id="emailInput" placeholder="">
-            </div>
-
-            <div class="form-group">
-              <label>كلمة السر (4 أحرف أو أرقام على الأقل)</label>
-              <div style="position: relative; display: flex; align-items: center;">
-                <input type="password" id="emailStepPassInput" minlength="4" style="width: 100%; padding-left: 42px;">
-                <button type="button" onclick="togglePasswordInput('emailStepPassInput', this)" aria-label="إظهار أو إخفاء كلمة السر"
-                  style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
-              </div>
-            </div>
-
-            <button type="button" id="btnContinueEmail" class="btn btn-primary" style="width: 100%; margin-bottom: 14px;" onclick="proceedToProfileFields()">
-              متابعة لاستكمال الاسم والبيانات
-            </button>
+        <form action="/login" method="POST">
+          <div class="form-group">
+            <label>الاسم الحقيقي (ثنائي على الأقل)</label>
+            <input type="text" name="name" required>
           </div>
 
-          <div id="profileFieldsBox">
+          <div class="form-group">
+            <label>الرقم السري (4 أحرف أو أرقام على الأقل)</label>
+            <div style="position: relative; display: flex; align-items: center;">
+              <input type="password" name="password" id="signupPass" minlength="4" required style="width: 100%; padding-left: 42px;">
+              <button type="button" onclick="togglePass('signupPass', this)" aria-label="إظهار أو إخفاء كلمة السر"
+                style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
             <div class="form-group">
-              <label>الاسم الحقيقي (ثنائي على الأقل)</label>
-              <input type="text" name="name" id="nameInput" required placeholder="">
-            </div>
-
-            <div class="form-group" id="directPassGroup">
-              <label>الرقم السري (4 أحرف أو أرقام على الأقل)</label>
-              <div style="position: relative; display: flex; align-items: center;">
-                <input type="password" name="password" id="directPassInput" minlength="4" required style="width: 100%; padding-left: 42px;">
-                <button type="button" onclick="togglePasswordInput('directPassInput', this)" aria-label="إظهار أو إخفاء كلمة السر"
-                  style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
-              </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-              <div class="form-group">
-                <label>النوع</label>
-                <select name="gender" required>
-                  <option value="ذكر">ذكر</option>
-                  <option value="أنثى">أنثى</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>يبحث عن</label>
-                <select name="seeking" required>
-                  <option value="أنثى">أنثى</option>
-                  <option value="ذكر">ذكر</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-              <div class="form-group">
-                <label>العمر</label>
-                <input type="number" name="age" min="18" max="75" required placeholder="">
-              </div>
-              <div class="form-group">
-                <label>الوظيفة</label>
-                <input type="text" name="job" placeholder="">
-              </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-              <div class="form-group">
-                <label>المحافظة</label>
-                <select name="governorate" required>
-                  <option value="">اختر المحافظة</option>
-                  <option value="القاهرة">القاهرة</option>
-                  <option value="الجيزة">الجيزة</option>
-                  <option value="الشرقية">الشرقية</option>
-                  <option value="الدقهلية">الدقهلية</option>
-                  <option value="الإسكندرية">الإسكندرية</option>
-                  <option value="الغربية">الغربية</option>
-                  <option value="المنوفية">المنوفية</option>
-                  <option value="القليوبية">القليوبية</option>
-                  <option value="البحيرة">البحيرة</option>
-                  <option value="كفر الشيخ">كفر الشيخ</option>
-                  <option value="دمياط">دمياط</option>
-                  <option value="بورسعيد">بورسعيد</option>
-                  <option value="الإسماعيلية">الإسماعيلية</option>
-                  <option value="السويس">السويس</option>
-                  <option value="الفيوم">الفيوم</option>
-                  <option value="بني سويف">بني سويف</option>
-                  <option value="المنيا">المنيا</option>
-                  <option value="أسيوط">أسيوط</option>
-                  <option value="سوهاج">سوهاج</option>
-                  <option value="قنا">قنا</option>
-                  <option value="الأقصر">الأقصر</option>
-                  <option value="أسوان">أسوان</option>
-                  <option value="البحر الأحمر">البحر الأحمر</option>
-                  <option value="مطروح">مطروح</option>
-                  <option value="شمال سيناء">شمال سيناء</option>
-                  <option value="جنوب سيناء">جنوب سيناء</option>
-                  <option value="الوادي الجديد">الوادي الجديد</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>المدينة / المركز</label>
-                <input type="text" name="cityName" required placeholder="">
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label>خصوصية الصورة الشخصية</label>
-              <select name="avatarPrivacy">
-                <option value="all">إظهار الصورة لجميع الأعضاء</option>
-                <option value="compatible">إظهار الصورة للمتوافقين (75%+) فقط</option>
+              <label>النوع</label>
+              <select name="gender" required>
+                <option value="ذكر">ذكر</option>
+                <option value="أنثى">أنثى</option>
               </select>
             </div>
-
             <div class="form-group">
-              <label>نبذة مختصرة عنك</label>
-              <textarea name="bio" rows="2" placeholder=""></textarea>
+              <label>يبحث عن</label>
+              <select name="seeking" required>
+                <option value="أنثى">أنثى</option>
+                <option value="ذكر">ذكر</option>
+              </select>
             </div>
-
-            <button type="submit" class="btn btn-primary" style="width: 100%;">إنشاء الحساب</button>
           </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label>العمر</label>
+              <input type="number" name="age" min="18" max="75" required>
+            </div>
+            <div class="form-group">
+              <label>الوظيفة</label>
+              <input type="text" name="job">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label>المحافظة</label>
+              <select name="governorate" id="regGovernorate" required></select>
+            </div>
+            <div class="form-group">
+              <label>المدينة / المركز</label>
+              <select name="cityName" id="regCity" required>
+                <option value="">اختر المحافظة أولاً</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>صلاحية ظهور الصورة الشخصية</label>
+            <select name="avatarPrivacy">
+              <option value="all">ظاهرة لجميع الأعضاء</option>
+              <option value="compatible">للمتوافقين (75%+) أو VIP فقط</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>نبذة مختصرة</label>
+            <textarea name="bio" rows="2"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">إنشاء الحساب</button>
         </form>
       </div>
     </div>
   </main>
 
+  <script src="/js/egypt-locations.js"></script>
+  <script src="/js/lang.js"></script>
   <script>
-    function togglePasswordInput(inputId, btn) {
+    function togglePass(inputId, btn) {
       const el = document.getElementById(inputId);
       if (!el) return;
       if (el.type === 'password') {
@@ -212,64 +172,8 @@
         btn.textContent = '👁️';
       }
     }
-
-    function setSignupMode(mode) {
-      const modeInput = document.getElementById('signupModeInput');
-      const btnDirect = document.getElementById('btnModeDirect');
-      const btnEmail = document.getElementById('btnModeEmail');
-      const emailStepBox = document.getElementById('emailStepBox');
-      const profileFieldsBox = document.getElementById('profileFieldsBox');
-      const directPassGroup = document.getElementById('directPassGroup');
-      const emailInput = document.getElementById('emailInput');
-      const btnContinueEmail = document.getElementById('btnContinueEmail');
-
-      modeInput.value = mode;
-
-      if (mode === 'email') {
-        btnEmail.className = 'btn btn-primary';
-        btnDirect.className = 'btn btn-outline';
-        emailStepBox.style.display = 'block';
-        emailInput.required = true;
-        profileFieldsBox.style.display = 'none';
-        directPassGroup.style.display = 'none';
-        btnContinueEmail.style.display = 'block';
-      } else {
-        btnDirect.className = 'btn btn-primary';
-        btnEmail.className = 'btn btn-outline';
-        emailStepBox.style.display = 'none';
-        emailInput.required = false;
-        emailInput.value = '';
-        profileFieldsBox.style.display = 'block';
-        directPassGroup.style.display = 'block';
-      }
-    }
-
-    function proceedToProfileFields() {
-      const emailInput = document.getElementById('emailInput');
-      const emailStepPassInput = document.getElementById('emailStepPassInput');
-      const directPassInput = document.getElementById('directPassInput');
-      const profileFieldsBox = document.getElementById('profileFieldsBox');
-      const btnContinueEmail = document.getElementById('btnContinueEmail');
-
-      const emailVal = (emailInput.value || '').trim();
-      const passVal = (emailStepPassInput.value || '').trim();
-
-      if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailVal)) {
-        alert('يرجى إدخال بريد إلكتروني صحيح أولاً.');
-        emailInput.focus();
-        return;
-      }
-
-      if (passVal.length < 4) {
-        alert('يرجى إدخال كلمة سر حقيقية لا تقل عن 4 أحرف أو أرقام.');
-        emailStepPassInput.focus();
-        return;
-      }
-
-      directPassInput.value = passVal;
-      btnContinueEmail.style.display = 'none';
-      profileFieldsBox.style.display = 'block';
-      document.getElementById('nameInput').focus();
+    if (window.populateGovernoratesAndCities) {
+      window.populateGovernoratesAndCities('regGovernorate', 'regCity');
     }
   </script>
 </body>

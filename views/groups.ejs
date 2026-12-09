@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>مجموعات الشات — منصة مودة للزواج الذكي</title>
+  <title>مجموعات الشات — منصة مودة</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -27,14 +27,14 @@
     </section>
 
     <% if (created) { %>
-      <div class="card" style="padding: 12px 16px; margin-bottom: 16px; border: 1px solid #10b981;">
+      <div class="card" style="padding: 12px 16px; margin-bottom: 16px; border: 2px solid #059669;">
         تم إرسال طلب إنشاء المجموعة بنجاح، وستظهر للأعضاء فور اعتمادها من الإدارة.
       </div>
     <% } %>
 
     <% if (errorMsg) { %>
-      <div class="card" style="padding: 12px 16px; margin-bottom: 16px; border: 1px solid #ef4444;">
-        <%= errorMsg %>
+      <div style="background: #fef2f2; border: 2px solid #dc2626; color: #7f1d1d; padding: 12px 16px; border-radius: 12px; font-weight: 700; margin-bottom: 16px;">
+        ⚠️ <%= errorMsg %>
       </div>
     <% } %>
 
@@ -43,11 +43,11 @@
       <form action="/groups/create" method="POST">
         <div class="form-group">
           <label>اسم المجموعة</label>
-          <input type="text" name="title" required maxlength="80" placeholder="">
+          <input type="text" name="title" required maxlength="80">
         </div>
         <div class="form-group">
           <label>هدف المجموعة ووصفها</label>
-          <textarea name="topic" rows="2" maxlength="240" placeholder=""></textarea>
+          <textarea name="topic" rows="2" maxlength="240"></textarea>
         </div>
         <button type="submit" class="btn btn-primary">إرسال طلب إنشاء المجموعة</button>
       </form>
@@ -70,9 +70,9 @@
     <% } else { %>
       <% groups.forEach(g => { %>
         <div class="card" style="padding: 18px; margin-bottom: 16px;">
-          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
             <div>
-              <h4 style="margin:0 0 4px;"><%= g.title %></h4>
+              <h4 style="margin: 0 0 4px;"><%= g.title %></h4>
               <small>بواسطة: <%= g.creatorName %> (<%= g.creatorCode %>) — الأعضاء: <%= (g.members || []).length %></small>
             </div>
             <% if (!(g.members || []).includes(currentUser.id)) { %>
@@ -81,7 +81,7 @@
               </form>
             <% } %>
           </div>
-          <p style="margin:10px 0;"><%= g.topic %></p>
+          <p style="margin: 10px 0;"><%= g.topic %></p>
 
           <div style="max-height: 220px; overflow-y: auto; padding: 10px; border-radius: 10px; background: rgba(15, 23, 42, 0.35); margin-bottom: 12px;">
             <% if (!g.messages || g.messages.length === 0) { %>
@@ -95,13 +95,15 @@
             <% } %>
           </div>
 
-          <form action="/groups/<%= g.id %>/message" method="POST" style="display:flex; gap:8px;">
-            <input type="text" name="message" required maxlength="1000" style="flex:1;" placeholder="">
+          <form action="/groups/<%= g.id %>/message" method="POST" style="display: flex; gap: 8px;">
+            <input type="text" name="message" required maxlength="1000" style="flex: 1;">
             <button type="submit" class="btn btn-primary">إرسال</button>
           </form>
         </div>
       <% }) %>
     <% } %>
   </main>
+
+  <script src="/js/lang.js"></script>
 </body>
 </html>

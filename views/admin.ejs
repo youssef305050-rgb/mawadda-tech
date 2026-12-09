@@ -5,15 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>لوحة تحكم الإدارة — منصة مودة</title>
   <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .mw-admin-wrap {
+      max-width: 1140px;
+      margin: 26px auto;
+      padding: 0 16px 60px;
+    }
+    .mw-admin-panel {
+      background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 14px 34px rgba(2, 6, 23, 0.35);
+    }
+    .mw-admin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .mw-stat-tile {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .mw-error-box {
+      background: #fef2f2;
+      border: 2px solid #dc2626;
+      color: #7f1d1d;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+  </style>
 </head>
 <body>
   <% if (!authenticated) { %>
-    <main class="container" style="max-width: 440px; margin: 60px auto; padding: 0 16px;">
-      <div class="card" style="padding: 24px;">
+    <main class="container" style="max-width: 440px; margin: 64px auto; padding: 0 16px;">
+      <div class="mw-admin-panel">
         <h2 style="margin-top: 0;">دخول لوحة الإدارة</h2>
         <% if (errorMsg) { %>
-          <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #fecaca; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px;">
-            <%= errorMsg %>
+          <div class="mw-error-box" role="alert">
+            ⚠️ <%= errorMsg %>
           </div>
         <% } %>
         <form action="/admin/login" method="POST">
@@ -33,52 +71,52 @@
       </div>
     </main>
   <% } else { %>
-    <main class="container" style="max-width: 1120px; margin: 24px auto; padding: 0 16px 60px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
+    <main class="mw-admin-wrap">
+      <div class="mw-admin-panel" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div>
-          <h2 style="margin:0;">لوحة تحكم منصة مودة</h2>
+          <h2 style="margin: 0;">لوحة تحكم منصة مودة</h2>
           <small>محفظة التحويل المعتمدة: <%= walletNumber %></small>
         </div>
-        <div style="display:flex; gap:8px;">
+        <div style="display: flex; gap: 8px;">
           <a href="/" class="btn btn-outline">الصفحة الرئيسية</a>
           <a href="/admin/logout" class="btn btn-primary">خروج من الإدارة</a>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:22px;">
-        <div class="card" style="padding:14px;">
+      <div class="mw-admin-stats">
+        <div class="mw-stat-tile">
           <div>إجمالي الأعضاء</div>
-          <strong style="font-size:1.4rem;"><%= stats.totalUsers %></strong>
+          <strong style="font-size: 1.4rem;"><%= stats.totalUsers %></strong>
         </div>
-        <div class="card" style="padding:14px;">
+        <div class="mw-stat-tile">
           <div>مسجلون جدد</div>
-          <strong style="font-size:1.4rem;"><%= stats.realCount %></strong>
+          <strong style="font-size: 1.4rem;"><%= stats.realCount %></strong>
         </div>
-        <div class="card" style="padding:14px;">
+        <div class="mw-stat-tile">
           <div>أعضاء VIP</div>
-          <strong style="font-size:1.4rem;"><%= stats.vipCount %></strong>
+          <strong style="font-size: 1.4rem;"><%= stats.vipCount %></strong>
         </div>
-        <div class="card" style="padding:14px;">
+        <div class="mw-stat-tile">
           <div>طلبات VIP معلقة</div>
-          <strong style="font-size:1.4rem;"><%= stats.pendingVipCount %></strong>
+          <strong style="font-size: 1.4rem;"><%= stats.pendingVipCount %></strong>
         </div>
-        <div class="card" style="padding:14px;">
+        <div class="mw-stat-tile">
           <div>مجموعات بانتظار الإشراف</div>
-          <strong style="font-size:1.4rem;"><%= stats.pendingGroupsCount %></strong>
+          <strong style="font-size: 1.4rem;"><%= stats.pendingGroupsCount %></strong>
         </div>
-        <div class="card" style="padding:14px;">
+        <div class="mw-stat-tile">
           <div>بلاغات مفتوحة</div>
-          <strong style="font-size:1.4rem;"><%= stats.openReportsCount %></strong>
+          <strong style="font-size: 1.4rem;"><%= stats.openReportsCount %></strong>
         </div>
       </div>
 
-      <div class="card" style="padding:18px; margin-bottom:20px;">
-        <h3 style="margin-top:0;">طلبات ترقية VIP (<%= vipRequests.length %>)</h3>
+      <div class="mw-admin-panel">
+        <h3 style="margin-top: 0;">طلبات ترقية VIP (<%= vipRequests.length %>)</h3>
         <% if (!vipRequests || vipRequests.length === 0) { %>
           <p>لا توجد طلبات VIP حالياً.</p>
         <% } else { %>
           <% vipRequests.forEach(reqItem => { %>
-            <div style="border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:14px; margin-bottom:12px;">
+            <div style="border: 1px solid rgba(148,163,184,0.25); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
               <div>
                 <strong><%= reqItem.userName %></strong> (<%= reqItem.memberCode %>) —
                 رقم المرسل: <strong><%= reqItem.senderPhone %></strong> —
@@ -88,20 +126,20 @@
               <small><%= reqItem.createdAt %></small>
 
               <% if (reqItem.receiptImage) { %>
-                <img src="<%= reqItem.receiptImage %>" alt="صورة إيصال التحويل" style="max-width:220px; max-height:220px; display:block; margin:10px 0; border-radius:8px;">
+                <img src="<%= reqItem.receiptImage %>" alt="صورة إيصال التحويل" style="max-width: 220px; max-height: 220px; display: block; margin: 10px 0; border-radius: 8px;">
               <% } else { %>
-                <div style="margin:8px 0;"><small>تم مسح صورة التحويل.</small></div>
+                <div style="margin: 8px 0;"><small>تم مسح صورة التحويل.</small></div>
               <% } %>
 
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-                <form action="/admin/vip-request" method="POST" style="display:inline;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+                <form action="/admin/vip-request" method="POST" style="display: inline;">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="requestId" value="<%= reqItem.id %>">
                   <input type="hidden" name="decision" value="approve">
                   <button type="submit" class="btn btn-primary">قبول وتفعيل VIP</button>
                 </form>
 
-                <form action="/admin/vip-request" method="POST" style="display:inline;">
+                <form action="/admin/vip-request" method="POST" style="display: inline;">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="requestId" value="<%= reqItem.id %>">
                   <input type="hidden" name="decision" value="reject">
@@ -109,7 +147,7 @@
                 </form>
 
                 <% if (reqItem.receiptImage) { %>
-                  <form action="/admin/vip-request" method="POST" style="display:inline;" onsubmit="return confirm('مسح صورة التحويل نهائياً؟');">
+                  <form action="/admin/vip-request" method="POST" style="display: inline;" onsubmit="return confirm('مسح صورة التحويل نهائياً؟');">
                     <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                     <input type="hidden" name="requestId" value="<%= reqItem.id %>">
                     <input type="hidden" name="decision" value="deleteImage">
@@ -117,7 +155,7 @@
                   </form>
                 <% } %>
 
-                <form action="/admin/vip-request" method="POST" style="display:inline;" onsubmit="return confirm('حذف هذا الطلب بالكامل؟');">
+                <form action="/admin/vip-request" method="POST" style="display: inline;" onsubmit="return confirm('حذف هذا الطلب بالكامل؟');">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="requestId" value="<%= reqItem.id %>">
                   <input type="hidden" name="decision" value="deleteRequest">
@@ -129,24 +167,24 @@
         <% } %>
       </div>
 
-      <div class="card" style="padding:18px; margin-bottom:20px;">
-        <h3 style="margin-top:0;">الإشراف على مجموعات الشات (<%= chatGroups ? chatGroups.length : 0 %>)</h3>
+      <div class="mw-admin-panel">
+        <h3 style="margin-top: 0;">الإشراف على مجموعات الشات (<%= chatGroups ? chatGroups.length : 0 %>)</h3>
         <% if (!chatGroups || chatGroups.length === 0) { %>
           <p>لا توجد مجموعات حالياً.</p>
         <% } else { %>
           <% chatGroups.forEach(g => { %>
-            <div style="border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:14px; margin-bottom:12px;">
+            <div style="border: 1px solid rgba(148,163,184,0.25); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
               <div>
                 <strong><%= g.title %></strong> — المنشئ: <%= g.creatorName %> (<%= g.creatorCode %>) — الحالة: <strong><%= g.status %></strong>
               </div>
-              <p style="margin:6px 0;"><%= g.topic %></p>
+              <p style="margin: 6px 0;"><%= g.topic %></p>
 
               <% if (g.messages && g.messages.length > 0) { %>
-                <div style="margin:8px 0; padding:8px; border-radius:8px; background:rgba(15,23,42,0.25);">
+                <div style="margin: 8px 0; padding: 8px; border-radius: 8px; background: rgba(15,23,42,0.35);">
                   <% g.messages.forEach(m => { %>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
                       <div><strong><%= m.senderName %>:</strong> <%= m.text %> <small>(<%= m.time %>)</small></div>
-                      <form action="/admin/group-action" method="POST" style="display:inline;">
+                      <form action="/admin/group-action" method="POST" style="display: inline;">
                         <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                         <input type="hidden" name="groupId" value="<%= g.id %>">
                         <input type="hidden" name="messageId" value="<%= m.id %>">
@@ -158,20 +196,20 @@
                 </div>
               <% } %>
 
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-                <form action="/admin/group-action" method="POST" style="display:inline;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+                <form action="/admin/group-action" method="POST" style="display: inline;">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="groupId" value="<%= g.id %>">
                   <input type="hidden" name="decision" value="approve">
                   <button type="submit" class="btn btn-primary">اعتماد المجموعة</button>
                 </form>
-                <form action="/admin/group-action" method="POST" style="display:inline;">
+                <form action="/admin/group-action" method="POST" style="display: inline;">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="groupId" value="<%= g.id %>">
                   <input type="hidden" name="decision" value="suspend">
                   <button type="submit" class="btn btn-outline">إيقاف المجموعة</button>
                 </form>
-                <form action="/admin/group-action" method="POST" style="display:inline;" onsubmit="return confirm('حذف المجموعة بالكامل؟');">
+                <form action="/admin/group-action" method="POST" style="display: inline;" onsubmit="return confirm('حذف المجموعة بالكامل؟');">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="groupId" value="<%= g.id %>">
                   <input type="hidden" name="decision" value="delete">
@@ -183,18 +221,17 @@
         <% } %>
       </div>
 
-      <div class="card" style="padding:18px; margin-bottom:20px;">
-        <h3 style="margin-top:0;">الأعضاء المسجلون حديثاً (<%= recentRegisteredUsers.length %>)</h3>
+      <div class="mw-admin-panel">
+        <h3 style="margin-top: 0;">الأعضاء المسجلون حديثاً (<%= recentRegisteredUsers.length %>)</h3>
         <% if (!recentRegisteredUsers || recentRegisteredUsers.length === 0) { %>
           <p>لا يوجد أعضاء مسجلون جدد حتى الآن.</p>
         <% } else { %>
-          <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; text-align:right;">
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; text-align: right;">
               <thead>
                 <tr>
                   <th>الكود</th>
                   <th>الاسم</th>
-                  <th>البريد الإلكتروني</th>
                   <th>المحافظة والمدينة</th>
                   <th>تاريخ التسجيل</th>
                   <th>الحالة</th>
@@ -205,7 +242,6 @@
                   <tr>
                     <td><%= u.memberCode %></td>
                     <td><%= u.name %> (<%= u.gender %> - <%= u.age %>)</td>
-                    <td><%= u.email || '—' %></td>
                     <td><%= u.city %></td>
                     <td><%= u.registeredAt || '—' %></td>
                     <td><%= u.isVip ? 'VIP' : 'عادي' %><%= u.isBanned ? ' | موقوف' : '' %></td>
@@ -217,34 +253,34 @@
         <% } %>
       </div>
 
-      <div class="card" style="padding:18px; margin-bottom:20px;">
-        <h3 style="margin-top:0;">بلاغات الأعضاء (<%= userReports ? userReports.length : 0 %>)</h3>
+      <div class="mw-admin-panel">
+        <h3 style="margin-top: 0;">بلاغات الأعضاء (<%= userReports ? userReports.length : 0 %>)</h3>
         <% if (!userReports || userReports.length === 0) { %>
           <p>لا توجد بلاغات مسجلة.</p>
         <% } else { %>
           <% userReports.forEach(rep => { %>
-            <div style="border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:12px; margin-bottom:10px;">
+            <div style="border: 1px solid rgba(148,163,184,0.25); border-radius: 12px; padding: 12px; margin-bottom: 10px;">
               <div>
                 <strong>المُبلِّغ:</strong> <%= rep.reporterName %> (<%= rep.reporterCode %>) —
                 <strong>المُبلَّغ عنه:</strong> <%= rep.targetName %> (<%= rep.targetCode %>) —
                 <strong>الحالة:</strong> <%= rep.status %>
               </div>
-              <div style="margin:6px 0;"><strong>السبب:</strong> <%= rep.reason %></div>
+              <div style="margin: 6px 0;"><strong>السبب:</strong> <%= rep.reason %></div>
               <small><%= rep.createdAt %></small>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-                <form action="/admin/report-action" method="POST" style="display:inline;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+                <form action="/admin/report-action" method="POST" style="display: inline;">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="reportId" value="<%= rep.id %>">
                   <input type="hidden" name="decision" value="banTarget">
                   <button type="submit" class="btn btn-primary">إيقاف العضو</button>
                 </form>
-                <form action="/admin/report-action" method="POST" style="display:inline;">
+                <form action="/admin/report-action" method="POST" style="display: inline;">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="reportId" value="<%= rep.id %>">
                   <input type="hidden" name="decision" value="resolve">
                   <button type="submit" class="btn btn-outline">إغلاق البلاغ</button>
                 </form>
-                <form action="/admin/report-action" method="POST" style="display:inline;">
+                <form action="/admin/report-action" method="POST" style="display: inline;">
                   <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                   <input type="hidden" name="reportId" value="<%= rep.id %>">
                   <input type="hidden" name="decision" value="delete">
@@ -256,10 +292,10 @@
         <% } %>
       </div>
 
-      <div class="card" style="padding:18px;">
-        <h3 style="margin-top:0;">إدارة جميع الأعضاء (<%= users.length %>)</h3>
-        <div style="overflow-x:auto;">
-          <table style="width:100%; border-collapse:collapse; text-align:right;">
+      <div class="mw-admin-panel">
+        <h3 style="margin-top: 0;">إدارة جميع الأعضاء (<%= users.length %>)</h3>
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; text-align: right;">
             <thead>
               <tr>
                 <th>الاسم والكود</th>
@@ -278,20 +314,20 @@
                   <td><%= u.verified ? 'موثق' : 'غير موثق' %></td>
                   <td><%= u.isVip ? 'نعم' : 'لا' %></td>
                   <td><%= u.isBanned ? 'موقوف' : 'نشط' %></td>
-                  <td style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <form action="/admin/action" method="POST" style="display:inline;">
+                  <td style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <form action="/admin/action" method="POST" style="display: inline;">
                       <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                       <input type="hidden" name="userId" value="<%= u.id %>">
                       <input type="hidden" name="action" value="toggleVerify">
                       <button type="submit" class="btn btn-outline">توثيق</button>
                     </form>
-                    <form action="/admin/action" method="POST" style="display:inline;">
+                    <form action="/admin/action" method="POST" style="display: inline;">
                       <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                       <input type="hidden" name="userId" value="<%= u.id %>">
                       <input type="hidden" name="action" value="toggleVip">
                       <button type="submit" class="btn btn-primary">VIP</button>
                     </form>
-                    <form action="/admin/action" method="POST" style="display:inline;">
+                    <form action="/admin/action" method="POST" style="display: inline;">
                       <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
                       <input type="hidden" name="userId" value="<%= u.id %>">
                       <input type="hidden" name="action" value="toggleBan">
@@ -307,6 +343,7 @@
     </main>
   <% } %>
 
+  <script src="/js/lang.js"></script>
   <script>
     function toggleAdminPassword() {
       const input = document.getElementById('adminSecretInput');

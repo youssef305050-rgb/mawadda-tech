@@ -3,8 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= targetUser.name %> — منصة مودة للزواج الذكي</title>
+  <title><%= targetUser.name %> — منصة مودة</title>
   <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .mw-modern-shell {
+      max-width: 840px;
+      margin: 28px auto;
+      padding: 0 16px 48px;
+    }
+    .mw-glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 14px 34px rgba(2, 6, 23, 0.35);
+    }
+    .mw-profile-top {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .mw-avatar-circle {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: rgba(30, 41, 59, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+    }
+    .mw-notice-ok {
+      background: #ecfdf5;
+      border: 2px solid #059669;
+      color: #065f46;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 16px;
+    }
+  </style>
 </head>
 <body>
   <header class="navbar">
@@ -20,31 +64,25 @@
     </nav>
   </header>
 
-  <main class="container" style="max-width: 780px; margin: 28px auto; padding: 0 16px;">
+  <main class="mw-modern-shell">
     <% if (reported) { %>
-      <div class="card" style="padding: 12px 16px; margin-bottom: 16px; border: 1px solid #10b981;">
-        تم إرسال البلاغ إلى الإدارة للمراجعة.
-      </div>
+      <div class="mw-notice-ok">تم إرسال البلاغ إلى الإدارة للمراجعة.</div>
     <% } %>
 
     <% if (privacySaved) { %>
-      <div class="card" style="padding: 12px 16px; margin-bottom: 16px; border: 1px solid #10b981;">
-        تم تحديث إعدادات الصورة والخصوصية بنجاح.
-      </div>
+      <div class="mw-notice-ok">تم حفظ إعدادات الصورة والخصوصية بنجاح.</div>
     <% } %>
 
-    <div class="card" style="padding: 24px;">
-      <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+    <div class="mw-glass-card">
+      <div class="mw-profile-top">
         <% if (targetUser.avatar) { %>
-          <img src="<%= targetUser.avatar %>" alt="<%= targetUser.name %>" style="width:92px; height:92px; border-radius:50%; object-fit:cover;">
+          <img src="<%= targetUser.avatar %>" alt="<%= targetUser.name %>" class="mw-avatar-circle">
         <% } else { %>
-          <div style="width:92px; height:92px; border-radius:50%; background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:2rem;">
-            👤
-          </div>
+          <div class="mw-avatar-circle">👤</div>
         <% } %>
 
         <div>
-          <h2 style="margin:0 0 6px;"><%= targetUser.name %> (<%= targetUser.memberCode %>)</h2>
+          <h2 style="margin: 0 0 6px;"><%= targetUser.name %> (<%= targetUser.memberCode %>)</h2>
           <div><%= targetUser.gender %> — <%= targetUser.age %> سنة — <%= targetUser.city %></div>
           <div>الوظيفة: <strong><%= targetUser.job || 'غير محددة' %></strong></div>
           <div>نسبة التوافق: <strong><%= matchScore %>%</strong></div>
@@ -52,7 +90,7 @@
       </div>
 
       <% if (targetUser.avatarHiddenByPrivacy) { %>
-        <p style="color:#94a3b8;">الصورة الشخصية مقيدة بإعداد الخصوصية لهذا العضو.</p>
+        <p style="opacity: 0.85;">الصورة الشخصية مقيدة بإعداد الخصوصية لهذا العضو.</p>
       <% } %>
 
       <p><strong>نبذة:</strong> <%= targetUser.bio %></p>
@@ -61,27 +99,27 @@
       <% } %>
 
       <% if (targetUser.id !== currentUser.id) { %>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:18px;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px;">
           <a href="/chat/<%= targetUser.id %>" class="btn btn-primary">بدء محادثة</a>
 
           <form action="/user/block/<%= targetUser.id %>" method="POST" onsubmit="return confirm('هل تريد حظر هذا العضو؟');">
             <button type="submit" class="btn btn-outline">حظر العضو</button>
           </form>
 
-          <form action="/user/report/<%= targetUser.id %>" method="POST" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input type="text" name="reason" required maxlength="300" placeholder="">
+          <form action="/user/report/<%= targetUser.id %>" method="POST" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" name="reason" required maxlength="300">
             <button type="submit" class="btn btn-outline">إبلاغ الإدارة</button>
           </form>
         </div>
       <% } else { %>
-        <hr style="margin:20px 0; border-color:rgba(148,163,184,0.2);">
-        <h3 style="margin-top:0;">إعدادات الصورة والخصوصية</h3>
-        <form action="/profile/avatar" method="POST" id="avatarPrivacyForm">
+        <hr style="margin: 22px 0; border-color: rgba(148, 163, 184, 0.25);">
+        <h3 style="margin-top: 0;">إعدادات الصورة والخصوصية</h3>
+        <form action="/profile/avatar" method="POST">
           <div class="form-group">
             <label>صلاحية ظهور الصورة الشخصية</label>
             <select name="avatarPrivacy">
               <option value="all" <%= currentUser.avatarPrivacy === 'all' ? 'selected' : '' %>>ظاهرة لجميع الأعضاء</option>
-              <option value="compatible" <%= currentUser.avatarPrivacy === 'compatible' ? 'selected' : '' %>>للمتوافقين (75% فأكثر) أو VIP فقط</option>
+              <option value="compatible" <%= currentUser.avatarPrivacy === 'compatible' ? 'selected' : '' %>>للمتوافقين (75%+) أو VIP فقط</option>
             </select>
           </div>
 
@@ -92,7 +130,7 @@
           </div>
 
           <div class="form-group">
-            <label style="display:flex; align-items:center; gap:8px;">
+            <label style="display: flex; align-items: center; gap: 8px;">
               <input type="checkbox" name="removeAvatar" value="1">
               <span>إزالة الصورة الشخصية الحالية</span>
             </label>
@@ -104,6 +142,7 @@
     </div>
   </main>
 
+  <script src="/js/lang.js"></script>
   <script>
     const avatarFileInput = document.getElementById('avatarFileInput');
     const avatarBase64Input = document.getElementById('avatarBase64Input');

@@ -15,7 +15,6 @@ const bodyParser = require('body-parser');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const dns = require('dns').promises;
 const initialUsers = require('./usersData');
 
 const app = express();
@@ -23,6 +22,36 @@ const PORT = process.env.PORT || 3000;
 const ADMIN_SECRET = process.env.ADMIN_PASSWORD || '##ASUSF16';
 const SESSION_SECRET = process.env.SESSION_SECRET || `${ADMIN_SECRET}-mawadda-session-key`;
 const VODAFONE_ETISALAT_WALLET = '01151142575';
+
+const GOVERNORATE_CITIES = {
+  'القاهرة': ['مدينة نصر', 'مصر الجديدة', 'المعادي', 'حلوان', 'شبرا', 'التجمع الخامس', 'الرحاب', 'الشروق', 'بدر', 'عين شمس', 'المطرية', 'السيدة زينب', 'باب الشعرية', 'الوايلي', 'المرج'],
+  'الجيزة': ['الدقي', 'المهندسين', 'العجوزة', 'الهرم', 'فيصل', 'الشيخ زايد', '6 أكتوبر', 'البدرشين', 'العياط', 'الصف', 'أطفيح', 'أوسيم', 'كرداسة', 'منشأة القناطر', 'الحوامدية'],
+  'الشرقية': ['الزقازيق', 'العاشر من رمضان', 'بلبيس', 'منيا القمح', 'أبو حماد', 'ههيا', 'الإبراهيمية', 'ديرب نجم', 'فاقوس', 'الحسينية', 'أبو كبير', 'كفر صقر', 'أولاد صقر', 'مشتول السوق', 'القنايات', 'صان الحجر'],
+  'الدقهلية': ['المنصورة', 'طلخا', 'ميت غمر', 'السنبلاوين', 'بلقاس', 'دكرنس', 'شربين', 'منية النصر', 'المطرية', 'الجمالية', 'بني عبيد', 'أجا', 'تمي الأمديد', 'نبروه', 'الكردي', 'ميت سلسيل'],
+  'الإسكندرية': ['المنتزه أول', 'المنتزه ثان', 'شرق الإسكندرية', 'وسط الإسكندرية', 'غرب الإسكندرية', 'الجمرك', 'العامرية أول', 'العامرية ثان', 'برج العرب'],
+  'الغربية': ['طنطا', 'المحلة الكبرى', 'كفر الزيات', 'زفتى', 'السنطة', 'قطور', 'بسيون', 'سمنود'],
+  'المنوفية': ['شبين الكوم', 'مدينة السادات', 'منوف', 'أشمون', 'الباجور', 'تلا', 'قويسنا', 'بركة السبع', 'الشهداء'],
+  'القليوبية': ['بنها', 'شبرا الخيمة', 'قليوب', 'الخانكة', 'كفر شكر', 'طوخ', 'قها', 'العبور', 'الخصوص'],
+  'البحيرة': ['دمنهور', 'كفر الدوار', 'رشيد', 'إدكو', 'أبو المطامير', 'الدلنجات', 'المحمودية', 'إيتاي البارود', 'حوش عيسى', 'شبراخيت', 'كوم حمادة', 'بدر', 'وادي النطرون', 'النوبارية الجديدة'],
+  'كفر الشيخ': ['كفر الشيخ', 'دسوق', 'فوه', 'مطوبس', 'قلين', 'سيدي سالم', 'الرياض', 'بيلا', 'الحامول', 'برج البرلس'],
+  'دمياط': ['دمياط', 'دمياط الجديدة', 'فارسكور', 'الزرقا', 'كفر سعد', 'رأس البر'],
+  'بورسعيد': ['حي الشرق', 'حي العرب', 'حي المناخ', 'حي الضواحي', 'حي الزهور', 'حي الجنوب', 'بورفؤاد'],
+  'الإسماعيلية': ['الإسماعيلية', 'فايد', 'القنطرة شرق', 'القنطرة غرب', 'التل الكبير', 'أبو صوير', 'نفيشة'],
+  'السويس': ['حي السويس', 'حي الأربعين', 'حي الجناين', 'حي عتاقة', 'حي فيصل'],
+  'الفيوم': ['الفيوم', 'الفيوم الجديدة', 'سنورس', 'إطسا', 'أبشواي', 'يوسف الصديق', 'طامية'],
+  'بني سويف': ['بني سويف', 'بني سويف الجديدة', 'الواسطى', 'ناصر', 'إهناسيا', 'ببا', 'سمسطا', 'الفشن'],
+  'المنيا': ['المنيا', 'المنيا الجديدة', 'ملوي', 'دير مواس', 'أبو قرقاص', 'سمالوط', 'مطاي', 'بني مزار', 'مغاغة', 'العدوة'],
+  'أسيوط': ['أسيوط', 'أسيوط الجديدة', 'ديروط', 'القوصية', 'أبنوب', 'منفلوط', 'الفتح', 'أبو تيج', 'الغنايم', 'ساحل سليم', 'البداري', 'صدفا'],
+  'سوهاج': ['سوهاج', 'سوهاج الجديدة', 'أخميم', 'البلينا', 'المراغة', 'المنشأة', 'دار السلام', 'جرجا', 'جهينة', 'ساقلتة', 'طما'],
+  'قنا': ['قنا', 'قنا الجديدة', 'نجع حمادي', 'دشنا', 'قوص', 'نقادة', 'أبو تشت', 'الوقف', 'فرشوط'],
+  'الأقصر': ['الأقصر', 'الأقصر الجديدة', 'طيبة الجديدة', 'إسنا', 'أرمنت', 'القرنة', 'الزينية', 'الطود'],
+  'أسوان': ['أسوان', 'أسوان الجديدة', 'كوم أمبو', 'إدفو', 'دراو', 'نصر النوبة', 'أبو سمبل السياحية'],
+  'البحر الأحمر': ['الغردقة', 'رأس غارب', 'سفاجا', 'القصير', 'مرسى علم', 'الشلاتين', 'حلايب'],
+  'مطروح': ['مرسى مطروح', 'العلمين', 'العلمين الجديدة', 'الضبعة', 'النجيلة', 'سيدي براني', 'السلوم', 'سيوة'],
+  'شمال سيناء': ['العريش', 'الشيخ زويد', 'رفح', 'بئر العبد', 'الحسنة', 'نخل'],
+  'جنوب سيناء': ['الطور', 'شرم الشيخ', 'دهب', 'نويبع', 'طابا', 'سانت كاترين', 'رأس سدر', 'أبو رديس', 'أبو زنيمة'],
+  'الوادي الجديد': ['الخارجة', 'الداخلة', 'الفرافرة', 'باريس', 'بلاط']
+};
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -295,27 +324,6 @@ function isValidRealName(rawName) {
   return true;
 }
 
-async function isRealDeliverableEmail(email) {
-  if (!email || typeof email !== 'string') return false;
-  const clean = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) return false;
-
-  const domain = clean.split('@')[1];
-  const blockedFakeDomains = [
-    'test.com', 'example.com', 'fake.com', 'mailinator.com',
-    'tempmail.com', '10minutemail.com', 'guerrillamail.com', 'yopmail.com',
-    'trashmail.com', 'disposable.com', 'getnada.com', 'mohmal.com'
-  ];
-  if (blockedFakeDomains.includes(domain)) return false;
-
-  try {
-    const mxRecords = await dns.resolveMx(domain);
-    return Array.isArray(mxRecords) && mxRecords.length > 0;
-  } catch {
-    return false;
-  }
-}
-
 function isValidEgyptianMobile(phone) {
   const clean = String(phone || '').trim();
   return /^(010|011|012|015)\d{8}$/.test(clean);
@@ -355,11 +363,7 @@ async function verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount) {
   }
 
   if (!apiKey) {
-    return {
-      valid: true,
-      confidence: 80,
-      note: 'تم إرسال الإيصال للمراجعة الإدارية.'
-    };
+    return { valid: true, confidence: 80, note: 'تم إرسال الإيصال للمراجعة الإدارية.' };
   }
 
   try {
@@ -419,18 +423,10 @@ async function verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount) {
       };
     }
 
-    return {
-      valid: true,
-      confidence: 75,
-      note: 'تم إرسال الطلب للمراجعة الإدارية.'
-    };
+    return { valid: true, confidence: 75, note: 'تم إرسال الطلب للمراجعة الإدارية.' };
   } catch (err) {
     console.error('Receipt verification error:', err);
-    return {
-      valid: true,
-      confidence: 70,
-      note: 'تم إرسال الإيصال للمراجعة الإدارية.'
-    };
+    return { valid: true, confidence: 70, note: 'تم إرسال الإيصال للمراجعة الإدارية.' };
   }
 }
 
@@ -474,23 +470,20 @@ app.post('/signin', createRateLimiter(15 * 60 * 1000, 15, 'محاولات تسج
   if (!identifier || !password) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'يرجى إدخال البريد الإلكتروني أو الاسم أو رقم العضوية والرقم السري.'
+      errorMsg: 'يرجى إدخال الاسم أو رقم العضوية والرقم السري.'
     });
   }
 
-  const lowerId = identifier.toLowerCase();
   const found = getAllUsers().find(
     u =>
       u.isRealUser &&
-      (u.name === identifier ||
-        (u.email && u.email.toLowerCase() === lowerId) ||
-        u.memberCode.toUpperCase() === identifier.toUpperCase())
+      (u.name === identifier || u.memberCode.toUpperCase() === identifier.toUpperCase())
   );
 
   if (!found || !verifyPassword(password, found.passwordHash)) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'البريد الإلكتروني / الاسم / رقم العضوية أو الرقم السري غير صحيح.'
+      errorMsg: 'خطأ في الاسم أو رقم العضوية أو الرقم السري، يرجى التحقق والمحاولة مرة أخرى.'
     });
   }
 
@@ -505,7 +498,7 @@ app.post('/signin', createRateLimiter(15 * 60 * 1000, 15, 'محاولات تسج
   res.redirect('/');
 });
 
-app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد إنشاء الحسابات من هذا الجهاز مؤقتاً.'), async (req, res) => {
+app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد إنشاء الحسابات من هذا الجهاز مؤقتاً.'), (req, res) => {
   const alreadyRegistered = getCurrentUser(req);
   if (alreadyRegistered) {
     return res.render('login', {
@@ -514,33 +507,11 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
     });
   }
 
-  const signupMode = req.body.signupMode === 'email' ? 'email' : 'direct';
-  let email = (req.body.email || '').trim().toLowerCase();
-
-  if (signupMode === 'email') {
-    const realEmailOk = await isRealDeliverableEmail(email);
-    if (!realEmailOk) {
-      return res.render('login', {
-        currentUser: null,
-        errorMsg: 'يرجى إدخال بريد إلكتروني حقيقي وفعّال وليس مزيفاً أو مؤقتاً لاستكمال التسجيل.'
-      });
-    }
-    const duplicateEmail = registeredUsers.find(u => u.email && u.email.toLowerCase() === email);
-    if (duplicateEmail) {
-      return res.render('login', {
-        currentUser: null,
-        errorMsg: 'هذا البريد الإلكتروني مسجل بالفعل. سجّل الدخول به مباشرة.'
-      });
-    }
-  } else {
-    email = '';
-  }
-
   const password = (req.body.password || '').trim();
   if (password.length < 4) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'يرجى إدخال كلمة سر حقيقية مكونة من 4 أحرف أو أرقام على الأقل.'
+      errorMsg: 'يرجى إدخال كلمة سر مكونة من 4 أحرف أو أرقام على الأقل.'
     });
   }
 
@@ -562,10 +533,11 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
 
   const governorate = (req.body.governorate || '').trim();
   const cityName = (req.body.cityName || '').trim();
-  if (!governorate || !cityName) {
+  const validCities = GOVERNORATE_CITIES[governorate] || [];
+  if (!governorate || !validCities.includes(cityName)) {
     return res.render('login', {
       currentUser: null,
-      errorMsg: 'يرجى اختيار المحافظة وكتابة المدينة / المركز.'
+      errorMsg: 'يرجى اختيار المحافظة ثم اختيار المدينة / المركز من القائمة.'
     });
   }
 
@@ -577,7 +549,7 @@ app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد �
   const newUser = {
     id: newId,
     memberCode,
-    email,
+    email: '',
     passwordHash: hashPassword(password),
     avatar: avatarUrl,
     avatarPrivacy: req.body.avatarPrivacy === 'compatible' ? 'compatible' : 'all',
@@ -856,7 +828,7 @@ app.get('/admin', (req, res) => {
   const currentUser = getCurrentUser(req);
   return res.render('admin', {
     authenticated: false,
-    errorMsg: req.query.err ? 'رمز دخول الإدارة غير صحيح.' : null,
+    errorMsg: req.query.err ? 'كلمة سر الإدارة غير صحيحة، يرجى المحاولة مرة أخرى.' : null,
     currentUser
   });
 });
