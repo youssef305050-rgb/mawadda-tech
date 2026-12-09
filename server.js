@@ -34,7 +34,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// حقن سكريبت أيقونة اللغة تلقائياً في كل صفحات HTML بالموقع
 app.use((req, res, next) => {
   const origSend = res.send.bind(res);
   res.send = function (body) {
@@ -463,7 +462,6 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// --- الدخول والتسجيل ---
 app.get('/login', (req, res) => {
   const existingUser = getCurrentUser(req);
   res.render('login', { currentUser: existingUser, errorMsg: null });
@@ -670,7 +668,6 @@ app.get('/logout', (req, res) => {
   res.redirect('/login');
 });
 
-// --- الصفحة الرئيسية (صفحة الأعضاء) ---
 app.get('/', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
   const allActiveUsers = getAllUsers().filter(
@@ -705,7 +702,6 @@ app.get('/', requireAuth, (req, res) => {
   });
 });
 
-// --- اختبار التوافق الذكي (يعود لصفحة الأعضاء بعد الحفظ) ---
 app.get('/quiz', requireAuth, (req, res) => {
   res.render('quiz', {
     currentUser: req.currentUser,
@@ -730,7 +726,6 @@ app.post('/quiz', requireAuth, (req, res) => {
   res.redirect('/?quizSaved=1');
 });
 
-// --- مجموعات الشات بإشراف الأدمن ---
 app.get('/groups', requireAuth, (req, res) => {
   const approvedGroups = chatGroups.filter(g => g.status === 'approved');
   const myPendingGroups = chatGroups.filter(g => g.status === 'pending' && g.creatorId === req.currentUser.id);
@@ -796,7 +791,6 @@ app.post('/groups/:id/message', requireAuth, createRateLimiter(60 * 1000, 35, '�
   res.redirect('/groups');
 });
 
-// --- باقات VIP ---
 app.get('/vip', requireAuth, (req, res) => {
   const usedToday = getTodayStartedChatsCount(req.currentUser);
   const myRequests = vipRequests.filter(r => r.userId === req.currentUser.id);
@@ -858,7 +852,6 @@ app.post('/vip/submit-receipt', requireAuth, createRateLimiter(15 * 60 * 1000, 1
   res.redirect('/vip?submitted=1');
 });
 
-// --- لوحة تحكم الإدارة (تطلب كلمة السر في كل مرة عند الدخول / إعادة الفتح) ---
 app.get('/admin', (req, res) => {
   const currentUser = getCurrentUser(req);
   return res.render('admin', {
@@ -1011,7 +1004,6 @@ app.post('/admin/action', (req, res) => {
   res.redirect('/admin');
 });
 
-// --- صندوق الرسائل الواردة ---
 app.get('/inbox', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
   const allUsers = getAllUsers();
@@ -1036,7 +1028,6 @@ app.get('/inbox', requireAuth, (req, res) => {
   res.render('inbox', { currentUser, conversations, inboxCount: req.inboxCount });
 });
 
-// --- الملف الشخصي ---
 app.get('/profile/:id', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
   const targetUser = getAllUsers().find(u => u.id == req.params.id);
@@ -1068,7 +1059,6 @@ app.get('/profile/:id', requireAuth, (req, res) => {
   });
 });
 
-// --- صفحة المحادثة ---
 app.get('/chat/:id', requireAuth, (req, res) => {
   const currentUser = req.currentUser;
   const targetUser = getAllUsers().find(u => u.id == req.params.id);
@@ -1214,7 +1204,6 @@ app.post('/api/user-chat/:id', requireAuth, createRateLimiter(60 * 1000, 40, 'ت
   }
 });
 
-// --- المساعد الذكي العائم ("أستاذ كريم") ---
 app.post('/api/bot-chat', createRateLimiter(60 * 1000, 25, 'تم تجاوز حد رسائل المساعد الذكي مؤقتاً.'), async (req, res) => {
   try {
     const currentUser = getCurrentUser(req);
