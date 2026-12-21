@@ -1,6 +1,6 @@
 {
   "counters": {
-    "userId": 102,
+    "userId": 103,
     "vipId": 1,
     "reportId": 1,
     "flagId": 1,
@@ -15,6 +15,42 @@
     "auditId": 2
   },
   "registeredUsers": [
+    {
+      "id": 102,
+      "memberCode": "MW-3615",
+      "name": "يوسف سمير",
+      "email": "youssef305050@gmail.com",
+      "phone": "01151142575",
+      "passwordHash": "f886f88a83e251231b487ed249b75228:fb05784572e832670d92c458a58eaea76665979d89d6823d6c78a85d5a480d9c64f4e85b56c50e146f1139cc89e602e6c22706ea07f84c4fd085855fc05c2df9",
+      "gender": "ذكر",
+      "age": 22,
+      "city": "الشرقية - منيا القمح",
+      "job": "مهندس",
+      "education": "جامعي",
+      "maritalStatus": "أعزب / عزباء",
+      "incomeTier": "مرتفع",
+      "bio": "عضو جديد يبحث عن شريك حياة جاد لبناء أسرة مستقرة.",
+      "avatar": "/uploads/avatars/avatar_1797854062374_3e914931f5fd.jpg",
+      "avatarPrivacy": "matches_only",
+      "preferences": {
+        "lifestyle": "هادئ وعائلي",
+        "ambition": "عالٍ",
+        "family": "عصري محافظ"
+      },
+      "verified": false,
+      "emailVerified": false,
+      "kycStatus": "unverified",
+      "isVip": false,
+      "isBanned": false,
+      "isRealUser": true,
+      "blockedUsers": [],
+      "dailyChats": {
+        "date": "2026-12-21",
+        "targets": []
+      },
+      "profileViews": 1,
+      "createdAt": "2026-12-21T11:54:22.541Z"
+    },
     {
       "id": 101,
       "memberCode": "MW-1101",
@@ -50,6 +86,13 @@
   "userOverrides": {
     "101": {
       "isVip": false
+    },
+    "102": {
+      "verified": false,
+      "emailVerified": false,
+      "kycStatus": "unverified",
+      "isVip": false,
+      "isBanned": false
     }
   },
   "vipRequests": [],
@@ -577,5 +620,12 @@
       "isoDate": "2026-12-21T10:26:29.070Z"
     }
   ],
-  "otpCodes": {}
+  "otpCodes": {
+    "102": {
+      "codeHash": "ec8f4c93f5679088d191c8d87eba9638040d9610b2c13a24c12a8634218f59a0",
+      "expiresAt": 1797854734994,
+      "attempts": 1,
+      "demoPreview": "826162"
+    }
+  }
 }
