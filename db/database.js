@@ -32,7 +32,8 @@ function createDefaultState() {
       serviceReviewId: 1,
       providerId: SEED_PROVIDERS.length + 1,
       counselorId: SEED_COUNSELORS.length + 1,
-      auditId: 1
+      auditId: 1,
+      loginLogId: 1
     },
     registeredUsers: [],
     directMessages: {},
@@ -51,7 +52,9 @@ function createDefaultState() {
     serviceBookings: [],
     aiConversations: {},
     auditLogs: [],
-    otpCodes: {}
+    otpCodes: {},
+    loginLogs: [],
+    deletedUsers: []
   };
 }
 
@@ -78,6 +81,8 @@ function loadState() {
     if (!Array.isArray(state.serviceProviders) || state.serviceProviders.length === 0) {
       state.serviceProviders = SEED_PROVIDERS.map(p => ({ ...p }));
     }
+    if (!Array.isArray(state.loginLogs)) state.loginLogs = [];
+    if (!Array.isArray(state.deletedUsers)) state.deletedUsers = [];
 
     // تحديث عداد ID الأعضاء لو فيه أعضاء مسجلين سابقاً
     const maxRegId = state.registeredUsers.reduce((m, u) => Math.max(m, Number(u.id) || 0), 100);
@@ -106,7 +111,10 @@ function nextId(counterKey) {
 }
 
 function getAllUsers() {
-  const combined = [...state.registeredUsers, ...initialUsers];
+  const deletedSet = new Set((state.deletedUsers || []).map(Number));
+  const combined = [...state.registeredUsers, ...initialUsers].filter(
+    u => !deletedSet.has(Number(u.id))
+  );
   return combined.map(u => {
     const ov = state.userOverrides[u.id] || {};
     const isDemo = !u.isRealUser;
@@ -192,6 +200,70 @@ function logAdminAction(action, targetType, targetId, details, ipAddress) {
   saveDatabase();
   syncAuditToMySQL(entry);
   return entry;
+}
+
+function logUserLogin(user, ipAddress, eventType = 'login') {
+  if (!user) return null;
+  if (!Array.isArray(state.loginLogs)) state.loginLogs = [];
+  const entry = {
+    id: nextId('loginLogId'),
+    userId: Number(user.id),
+    memberCode: user.memberCode || '',
+    userName: user.name || '',
+    email: user.email || '',
+    phone: user.phone || '',
+    city: user.city || '',
+    gender: user.gender || '',
+    eventType,
+    ipAddress: String(ipAddress || '').slice(0, 45),
+    createdAt: new Date().toLocaleString('ar-EG'),
+    isoDate: new Date().toISOString()
+  };
+  state.loginLogs.unshift(entry);
+  if (state.loginLogs.length > 500) state.loginLogs.length = 500;
+  saveDatabase();
+  return entry;
+}
+
+async function deleteUserCompletely(userId) {
+  const uid = Number(userId);
+  if (!Array.isArray(state.deletedUsers)) state.deletedUsers = [];
+  if (!state.deletedUsers.includes(uid)) state.deletedUsers.push(uid);
+
+  state.registeredUsers = state.registeredUsers.filter(u => Number(u.id) !== uid);
+  delete state.userOverrides[uid];
+  delete state.guardians[uid];
+  delete state.aiConversations[uid];
+  delete state.otpCodes[uid];
+
+  state.kycRequests = state.kycRequests.filter(k => Number(k.userId) !== uid);
+  state.vipRequests = state.vipRequests.filter(v => Number(v.userId) !== uid);
+  state.userReports = state.userReports.filter(r => Number(r.reporterId) !== uid && Number(r.targetId) !== uid);
+  state.moderationFlags = state.moderationFlags.filter(f => Number(f.senderId) !== uid);
+  state.counselingBookings = state.counselingBookings.filter(b => Number(b.userId) !== uid);
+  state.serviceBookings = state.serviceBookings.filter(b => Number(b.userId) !== uid);
+  state.serviceReviews = state.serviceReviews.filter(r => Number(r.userId) !== uid);
+
+  Object.keys(state.directMessages).forEach(key => {
+    const parts = key.split('_').map(Number);
+    if (parts.includes(uid)) delete state.directMessages[key];
+  });
+
+  state.registeredUsers.forEach(u => {
+    if (Array.isArray(u.blockedUsers)) {
+      u.blockedUsers = u.blockedUsers.filter(id => Number(id) !== uid);
+    }
+  });
+
+  saveDatabase();
+
+  if (mysqlConnected && mysqlPool) {
+    try {
+      await mysqlPool.execute('DELETE FROM users WHERE id = ?', [uid]);
+    } catch (err) {
+      console.warn('MySQL user delete skipped:', err.message);
+    }
+  }
 }
 
 function recomputeProviderRating(providerId) {
@@ -444,7 +516,6 @@ async function syncReportToMySQL(rep) {
 async function syncAuditToMySQL(entry) {
   if (!mysqlConnected || !mysqlPool || !entry) return;
   try {
-    // يتطلب وجود صف أدمن في جدول users لو أردت ربطه بـ FK، لذلك نُسجل بأمان داخل JSON دائماً وفي MySQL عند توفره
     const [admins] = await mysqlPool.execute(`SELECT id FROM users WHERE role = 'admin' LIMIT 1`);
     if (!admins || !admins[0]) return;
     await mysqlPool.execute(
@@ -474,6 +545,8 @@ module.exports = {
   getInboxCount,
   getTodayStartedChatsCount,
   logAdminAction,
+  logUserLogin,
+  deleteUserCompletely,
   recomputeProviderRating,
   initMySQLIfConfigured,
   getDbStatus,

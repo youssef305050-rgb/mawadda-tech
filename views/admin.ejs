@@ -66,6 +66,7 @@
         <a class="admin-tab <%= activeTab === 'groups' ? 'active' : '' %>" href="/admin?tab=groups">المجموعات (<%= analytics.pendingGroupsCount %>)</a>
         <a class="admin-tab <%= activeTab === 'bookings' ? 'active' : '' %>" href="/admin?tab=bookings">الحجوزات (<%= analytics.pendingCounselingCount + analytics.pendingServiceCount %>)</a>
         <a class="admin-tab <%= activeTab === 'providers' ? 'active' : '' %>" href="/admin?tab=providers">السوق والمأذونون</a>
+        <a class="admin-tab <%= activeTab === 'logins' ? 'active' : '' %>" href="/admin?tab=logins">سجل الدخول (<%= (loginLogs || []).length %>)</a>
         <a class="admin-tab <%= activeTab === 'logs' ? 'active' : '' %>" href="/admin?tab=logs">سجل العمليات</a>
       </nav>
 
@@ -130,7 +131,7 @@
             const incomeCounts = {};
             usersData.forEach(u => {
               const e = u.education || 'غير محدد';
-              const inc = u.income || 'غير محدد';
+              const inc = u.income || u.incomeTier || 'غير محدد';
               eduCounts[e] = (eduCounts[e] || 0) + 1;
               incomeCounts[inc] = (incomeCounts[inc] || 0) + 1;
             });
@@ -322,6 +323,7 @@
                         <button class="btn btn-outline btn-sm" name="action" value="<%= u.verified ? 'unverify' : 'verify' %>" type="submit"><%= u.verified ? 'إلغاء توثيق' : 'توثيق' %></button>
                         <button class="btn btn-outline btn-sm" name="action" value="toggle_vip" type="submit">VIP</button>
                         <button class="btn btn-danger btn-sm" name="action" value="<%= u.isBanned ? 'unban' : 'ban' %>" type="submit"><%= u.isBanned ? 'فك حظر' : 'حظر' %></button>
+                        <button class="btn btn-danger btn-sm" name="action" value="delete" type="submit" onclick="return confirm('هل أنت متأكد من حذف هذا الحساب نهائياً بكل بياناته؟');">حذف</button>
                       </form>
                     </td>
                   </tr>
@@ -483,6 +485,37 @@
               </tbody>
             </table>
           </div>
+        </section>
+      <% } %>
+
+      <!-- سجل تسجيلات الدخول -->
+      <% if (activeTab === 'logins') { %>
+        <section class="card">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">سجل تسجيلات الدخول (<%= (loginLogs || []).length %>)</h2>
+          <% if (!loginLogs || !loginLogs.length) { %><p class="muted">لا توجد تسجيلات دخول مسجلة بعد.</p><% } else { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>العضو</th><th>الكود</th><th>البريد / الهاتف</th><th>النوع</th><th>العملية</th><th>الوقت والتاريخ</th><th>IP</th></tr></thead>
+                <tbody>
+                  <% loginLogs.forEach(l => { %>
+                    <tr>
+                      <td><strong><%= l.userName %></strong><div class="muted"><%= l.city || '—' %></div></td>
+                      <td><%= l.memberCode %></td>
+                      <td><div><%= l.email || '—' %></div><div class="muted"><%= l.phone || '—' %></div></td>
+                      <td><%= l.gender || '—' %></td>
+                      <td>
+                        <span class="badge <%= l.eventType === 'register' ? 'badge-gold' : 'badge-ok' %>">
+                          <%= l.eventType === 'register' ? 'تسجيل جديد' : 'دخول' %>
+                        </span>
+                      </td>
+                      <td><%= l.createdAt || l.isoDate || '' %></td>
+                      <td><%= l.ipAddress || '' %></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
         </section>
       <% } %>
 

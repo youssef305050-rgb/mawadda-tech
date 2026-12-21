@@ -136,7 +136,6 @@ app.use(
 
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(express.json({ limit: '10mb' }));
-// يتم تقديم مجلد public فقط؛ مجلد private_uploads محمي بالكامل ولا يُعرض أبداً كملفات ثابتة
 app.use(express.static(path.join(__dirname, 'public')));
 
 // محلل Cookies بدون مكتبات إضافية
@@ -196,7 +195,6 @@ const adminLoginLimiter = createRateLimiter(8, 15 * 60 * 1000);
 const apiLimiter = createRateLimiter(90, 60 * 1000);
 const uploadLimiter = createRateLimiter(12, 10 * 60 * 1000);
 
-// دوال الكوكيز الآمنة (تعمل محلياً على HTTP وعلى Railway HTTPS)
 function isHttpsRequest(req) {
   return Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https');
 }
@@ -391,7 +389,6 @@ async function callGroqChat(messages, maxTokens = 550) {
   return null;
 }
 
-// Strict Fail-Closed: لا يُقبل أي إيصال تلقائياً أبداً عند غياب المفتاح أو فشل الـ API
 async function verifyTransferReceiptWithAI(base64Image, expectedAmount) {
   const apiKey = (process.env.GROQ_API_KEY || '').trim();
   if (!apiKey) {
@@ -516,7 +513,6 @@ app.post('/login', authLimiter, async (req, res) => {
       return res.redirect('/login?error=' + encodeURIComponent('تم تعليق هذا الحساب لمخالفة سياسات المنصة.'));
     }
 
-    // ترقية تشفير الحسابات القديمة من SHA-256 إلى scrypt تلقائياً عند نجاح الدخول
     if (!String(matched.passwordHash).includes(':')) {
       const reg = findRegUserById(matched.id);
       if (reg) {
@@ -527,6 +523,7 @@ app.post('/login', authLimiter, async (req, res) => {
 
     const token = sec.signToken({ uid: matched.id }, RUNTIME_SESSION_SECRET, 7 * 86400);
     setSignedCookie(req, res, SESSION_COOKIE, token, 7 * 86400);
+    db.logUserLogin(matched, req.ip, 'login');
     return res.redirect('/');
   }
 
@@ -602,7 +599,7 @@ app.post('/login', authLimiter, async (req, res) => {
     avatar: avatarPath,
     avatarPrivacy: 'matches_only',
     preferences: { lifestyle, ambition, family },
-    verified: false, // لا توثيق تلقائي — يلزم OTP ومستندات ومراجعة الإدارة
+    verified: false,
     emailVerified: false,
     kycStatus: 'unverified',
     isVip: false,
@@ -623,7 +620,6 @@ app.post('/login', authLimiter, async (req, res) => {
     isBanned: false
   };
 
-  // توليد رمز OTP وإرساله على Gmail إذا كان مفعّلاً
   const otpCode = sec.generateOtpCode();
   const emailSent = await sendOtpEmail(email, otpCode, name);
   db.state.otpCodes[newId] = {
@@ -635,6 +631,7 @@ app.post('/login', authLimiter, async (req, res) => {
 
   db.saveDatabase();
   db.syncUserToMySQL(newUser);
+  db.logUserLogin(newUser, req.ip, 'register');
 
   const token = sec.signToken({ uid: newId }, RUNTIME_SESSION_SECRET, 7 * 86400);
   setSignedCookie(req, res, SESSION_COOKIE, token, 7 * 86400);
@@ -651,7 +648,6 @@ app.get('/logout', (req, res) => {
   res.redirect('/login');
 });
 
-// مسارات OTP لتأكيد البريد الإلكتروني (حقيقي عبر Gmail + Fallback احتياطي)
 app.post('/api/otp/request', requireAuth, authLimiter, async (req, res) => {
   const code = sec.generateOtpCode();
   const emailSent = await sendOtpEmail(req.user.email, code, req.user.name);
@@ -916,7 +912,6 @@ app.post('/profile/update', requireAuth, uploadLimiter, (req, res) => {
   if (avatarBase64.startsWith('data:image/')) {
     const saved = sec.saveImageFile(avatarBase64, db.AVATARS_DIR, `u${req.user.id}`, 2_500_000);
     if (saved) {
-      // حذف الصورة القديمة لو كانت محلية لتوفير المساحة
       if (req.user.avatar && req.user.avatar.startsWith('/uploads/avatars/')) {
         const oldPath = path.join(db.AVATARS_DIR, path.basename(req.user.avatar));
         if (fs.existsSync(oldPath)) try { fs.unlinkSync(oldPath); } catch {}
@@ -1058,7 +1053,6 @@ app.post('/kyc', requireAuth, uploadLimiter, (req, res) => {
   res.redirect('/kyc?submitted=1');
 });
 
-// مسار محمي لعرض مستندات التوثيق (للأدمن أو صاحب المستند فقط)
 app.get('/private/kyc/:file', (req, res) => {
   const safeName = path.basename(String(req.params.file || ''));
   if (!safeName || safeName.includes('..')) return res.status(400).send('اسم ملف غير صالح.');
@@ -1077,7 +1071,6 @@ app.get('/private/kyc/:file', (req, res) => {
   res.sendFile(fullPath);
 });
 
-// مسار محمي لعرض إيصالات التحويل (للأدمن أو صاحب الإيصال فقط)
 app.get('/private/receipts/:file', (req, res) => {
   const safeName = path.basename(String(req.params.file || ''));
   if (!safeName || safeName.includes('..')) return res.status(400).send('اسم ملف غير صالح.');
@@ -1158,7 +1151,6 @@ app.post('/guardian/portal', authLimiter, (req, res) => {
     });
   }
 
-  // ملخص إشراف عائلي آمن للقراءة فقط
   const uid = Number(member.id);
   const conversations = [];
   Object.keys(db.state.directMessages).forEach(key => {
@@ -1239,7 +1231,6 @@ app.get('/chat/:id', requireAuth, (req, res) => {
   const key = db.getConversationKey(req.user.id, target.id);
   const existingMsgs = db.state.directMessages[key] || [];
 
-  // حد المحادثات اليومية الجديدة للعضوية المجانية
   if (!req.user.isVip && existingMsgs.length === 0) {
     const today = new Date().toISOString().slice(0, 10);
     const reg = findRegUserById(req.user.id);
@@ -1529,7 +1520,6 @@ ${recSummary || 'لا توجد ترشيحات متاحة حالياً.'}
 
   let reply = await callGroqChat(messages, 480);
   if (!reply) {
-    // رد ذكي محلي في حال عدم توفر مفتاح Groq
     const top = candidates[0];
     reply = top
       ? `بناءً على إجاباتك في محاور التوافق الأربعة، أعلى ترشيح قريب لك حالياً هو ${top.user.name} (${top.user.city}) بنسبة توافق ${top.match.score}%. أنصحك بالبدء بأسئلة واضحة حول التوقعات المالية والدينية والأسرية، أو حجز جلسة إرشاد قبل الخطبة من قسم الإرشاد الأسري.`
@@ -1603,7 +1593,7 @@ app.post('/counseling/book', requireAuth, (req, res) => {
   const topic = String(req.body.topic || '').trim().slice(0, 200);
 
   const counselor = db.state.counselors.find(c => Number(c.id) === counselorId && c.isActive);
-  const slot = db.state.counselorSlots.find(s => Number(s.id) === slotId && Number(s.counselorId) === counselorId);
+  const slot = db.state.counselorSlots.find(s => Number(s.id) === Number(slotId) && Number(s.counselorId) === counselorId);
 
   if (!counselor || !slot) {
     return res.redirect('/counseling?error=' + encodeURIComponent('الموعد أو المستشار غير متاح.'));
@@ -1803,7 +1793,7 @@ app.post('/vip/request', requireAuth, uploadLimiter, async (req, res) => {
     receiptFile,
     aiCheckStatus: aiCheck.aiCheckStatus,
     aiNote: aiCheck.aiNote,
-    status: 'pending', // لا يُعتمد أي إيصال تلقائياً — يتطلب مراجعة الإدارة
+    status: 'pending',
     createdAt: new Date().toLocaleString('ar-EG'),
     isoDate: new Date().toISOString()
   };
@@ -1850,7 +1840,6 @@ function buildAnalyticsData() {
     .slice(0, 8)
     .map(([name, count]) => ({ name, count }));
 
-  // متوسط نسبة التوافق على عينة واقعية (أول 30 زوج متقابل)
   const males = allUsers.filter(u => u.gender !== 'أنثى').slice(0, 15);
   const females = allUsers.filter(u => u.gender === 'أنثى').slice(0, 15);
   let sampleSum = 0;
@@ -1957,6 +1946,7 @@ app.get('/admin', (req, res) => {
     serviceBookings: serviceBookingsView,
     providers: db.state.serviceProviders,
     auditLogs: db.state.auditLogs.slice(0, 60),
+    loginLogs: (db.state.loginLogs || []).slice(0, 150),
     usersList: usersList.slice(0, 120)
   });
 });
@@ -2058,10 +2048,15 @@ app.post('/admin/report/:id/action', requireAdmin, (req, res) => {
   res.redirect('/admin?tab=reports&msg=' + encodeURIComponent('تم تحديث حالة البلاغ.'));
 });
 
-app.post('/admin/user/:id/action', requireAdmin, (req, res) => {
+app.post('/admin/user/:id/action', requireAdmin, async (req, res) => {
   const target = findUserById(req.params.id);
   if (!target) return res.redirect('/admin?tab=users');
   const action = String(req.body.action || '');
+  if (action === 'delete') {
+    await db.deleteUserCompletely(target.id);
+    db.logAdminAction('user_delete', 'user', target.id, `حذف نهائي: ${target.name} (${target.memberCode})`, req.ip);
+    return res.redirect('/admin?tab=users&msg=' + encodeURIComponent('تم حذف الحساب بالكامل من النظام.'));
+  }
   if (action === 'ban') applyUserUpdate(target.id, { isBanned: true });
   else if (action === 'unban') applyUserUpdate(target.id, { isBanned: false });
   else if (action === 'verify') applyUserUpdate(target.id, { verified: true, kycStatus: 'approved' });
@@ -2150,7 +2145,6 @@ app.post('/admin/providers/:id/toggle', requireAdmin, (req, res) => {
   res.redirect('/admin?tab=providers&msg=' + encodeURIComponent('تم تحديث حالة مزود الخدمة.'));
 });
 
-// تصدير التقارير التحليلية للباحثين بصيغة CSV (يدعم العربية في Excel)
 function csvEscape(val) {
   const s = String(val == null ? '' : val).replace(/"/g, '""');
   return `"${s}"`;
