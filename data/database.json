@@ -1,4 +1,19 @@
 {
+  "counters": {
+    "userId": 102,
+    "vipId": 1,
+    "reportId": 1,
+    "flagId": 1,
+    "kycId": 1,
+    "dmId": 1,
+    "groupMsgId": 1,
+    "counselingBookingId": 1,
+    "serviceBookingId": 1,
+    "serviceReviewId": 1,
+    "providerId": 13,
+    "counselorId": 6,
+    "auditId": 2
+  },
   "registeredUsers": [
     {
       "id": 101,
@@ -37,5 +52,530 @@
       "isVip": false
     }
   },
-  "vipRequests": []
+  "vipRequests": [],
+  "userReports": [],
+  "chatGroups": [],
+  "kycRequests": [],
+  "guardians": {},
+  "moderationFlags": [],
+  "counselors": [
+    {
+      "id": 1,
+      "fullName": "د. أحمد فؤاد السعيد",
+      "centerName": "مركز طمأنينة للإرشاد الأسري",
+      "specialty": "التأهيل النفسي قبل الزواج وبناء التوقعات الواقعية",
+      "governorate": "القاهرة",
+      "bio": "استشاري إرشاد أسري وتأهيل المقبلين على الزواج بخبرة 14 عاماً في حل الخلافات والتوافق الفكري.",
+      "sessionFee": 250,
+      "meetingPlatform": "jitsi",
+      "ratingAvg": 4.9,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "fullName": "د. هالة عبد الرحمن",
+      "centerName": "مبادرة سكن ومودة للاستشارات",
+      "specialty": "التواصل الأسري والتخطيط المالي والاجتماعي للأسرة",
+      "governorate": "الشرقية",
+      "bio": "أخصائية إرشاد زواجي، تساعد الخطّاب والأسر على الوصول لتفاهم واضح حول المسؤوليات والمصاريف.",
+      "sessionFee": 200,
+      "meetingPlatform": "jitsi",
+      "ratingAvg": 4.8,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "fullName": "الشيخ د. محمود الشهاوي",
+      "centerName": "مركز البيان للتأهيل الشرعي والأسري",
+      "specialty": "الاستشارات الشرعية وضوابط الخطبة وحقوق الزوجين",
+      "governorate": "الجيزة",
+      "bio": "باحث في فقه الأسرة ومستشار في مبادرات تيسير الزواج وتقليل الخلافات الأسرية المبكرة.",
+      "sessionFee": 180,
+      "meetingPlatform": "jitsi",
+      "ratingAvg": 4.9,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "fullName": "أ. منى طارق عبد العزيز",
+      "centerName": "مركز وفاق للصحة النفسية الأسرية",
+      "specialty": "تحليل أنماط الشخصية ومهارات حل النزاعات",
+      "governorate": "الإسكندرية",
+      "bio": "معالجة نفسية متخصصة في قياس التوافق العاطفي وتدريب الشريكين على الحوار البنّاء.",
+      "sessionFee": 220,
+      "meetingPlatform": "jitsi",
+      "ratingAvg": 4.7,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "fullName": "د. حسام الدين كامل",
+      "centerName": "عيادة أسرة مستقرة — المنصورة",
+      "specialty": "تقييم الجاهزية للزواج وإشراك الأسر بإيجابية",
+      "governorate": "الدقهلية",
+      "bio": "يقدم جلسات فردية وجلسات ثلاثية بحضور الأهل للوصول إلى اتفاق عادل يضمن الاستقرار.",
+      "sessionFee": 200,
+      "meetingPlatform": "jitsi",
+      "ratingAvg": 4.8,
+      "isVerified": true,
+      "isActive": true
+    }
+  ],
+  "counselorSlots": [
+    {
+      "id": 1,
+      "counselorId": 1,
+      "slotDate": "2026-12-22",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 2,
+      "counselorId": 1,
+      "slotDate": "2026-12-22",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 3,
+      "counselorId": 1,
+      "slotDate": "2026-12-23",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 4,
+      "counselorId": 1,
+      "slotDate": "2026-12-24",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 5,
+      "counselorId": 1,
+      "slotDate": "2026-12-24",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 6,
+      "counselorId": 1,
+      "slotDate": "2026-12-25",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 7,
+      "counselorId": 2,
+      "slotDate": "2026-12-22",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 8,
+      "counselorId": 2,
+      "slotDate": "2026-12-23",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 9,
+      "counselorId": 2,
+      "slotDate": "2026-12-23",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 10,
+      "counselorId": 2,
+      "slotDate": "2026-12-24",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 11,
+      "counselorId": 2,
+      "slotDate": "2026-12-25",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 12,
+      "counselorId": 2,
+      "slotDate": "2026-12-25",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 13,
+      "counselorId": 3,
+      "slotDate": "2026-12-22",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 14,
+      "counselorId": 3,
+      "slotDate": "2026-12-22",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 15,
+      "counselorId": 3,
+      "slotDate": "2026-12-23",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 16,
+      "counselorId": 3,
+      "slotDate": "2026-12-24",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 17,
+      "counselorId": 3,
+      "slotDate": "2026-12-24",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 18,
+      "counselorId": 3,
+      "slotDate": "2026-12-25",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 19,
+      "counselorId": 4,
+      "slotDate": "2026-12-22",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 20,
+      "counselorId": 4,
+      "slotDate": "2026-12-23",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 21,
+      "counselorId": 4,
+      "slotDate": "2026-12-23",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 22,
+      "counselorId": 4,
+      "slotDate": "2026-12-24",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 23,
+      "counselorId": 4,
+      "slotDate": "2026-12-25",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 24,
+      "counselorId": 4,
+      "slotDate": "2026-12-25",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 25,
+      "counselorId": 5,
+      "slotDate": "2026-12-22",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 26,
+      "counselorId": 5,
+      "slotDate": "2026-12-22",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 27,
+      "counselorId": 5,
+      "slotDate": "2026-12-23",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    },
+    {
+      "id": 28,
+      "counselorId": 5,
+      "slotDate": "2026-12-24",
+      "startTime": "18:00",
+      "endTime": "18:45",
+      "isBooked": false
+    },
+    {
+      "id": 29,
+      "counselorId": 5,
+      "slotDate": "2026-12-24",
+      "startTime": "21:30",
+      "endTime": "22:15",
+      "isBooked": false
+    },
+    {
+      "id": 30,
+      "counselorId": 5,
+      "slotDate": "2026-12-25",
+      "startTime": "20:00",
+      "endTime": "20:45",
+      "isBooked": false
+    }
+  ],
+  "counselingBookings": [],
+  "serviceProviders": [
+    {
+      "id": 1,
+      "category": "maazoun",
+      "name": "الشيخ عبد الله مصطفى (مأذون شرعي معتمد)",
+      "governorate": "الشرقية",
+      "city": "منيا القمح",
+      "priceMin": 1500,
+      "priceMax": 3000,
+      "discountPct": 15,
+      "licenseNumber": "MZ-SHR-1042",
+      "phone": "01000000101",
+      "description": "توثيق عقود الزواج رسمياً داخل وخارج المكتب مع توعية شرعية مختصرة للزوجين وباقات تيسير للشباب.",
+      "ratingAvg": 4.9,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "category": "maazoun",
+      "name": "المأذون الشرعي أ. محمد السيد حلمي",
+      "governorate": "القاهرة",
+      "city": "مدينة نصر",
+      "priceMin": 2000,
+      "priceMax": 4000,
+      "discountPct": 10,
+      "licenseNumber": "MZ-CAI-2088",
+      "phone": "01000000102",
+      "description": "إتمام مراسم عقد القران في المساجد والقاعات والمنازل مع سرعة استخراج الوثائق الرسمية الموثقة.",
+      "ratingAvg": 4.8,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "category": "maazoun",
+      "name": "الشيخ إبراهيم الدسوقي (مأذون شرعي)",
+      "governorate": "الإسكندرية",
+      "city": "وسط الإسكندرية",
+      "priceMin": 1800,
+      "priceMax": 3500,
+      "discountPct": 12,
+      "licenseNumber": "MZ-ALX-3105",
+      "phone": "01000000103",
+      "description": "خبرة 12 عاماً في توثيق عقود الزواج وتقديم إرشادات التيسير والالتزام بالإجراءات الرسمية.",
+      "ratingAvg": 4.9,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "category": "wedding_hall",
+      "name": "قاعة مودة جاردن لكتب الكتاب والأفراح",
+      "governorate": "الشرقية",
+      "city": "الزقازيق",
+      "priceMin": 18000,
+      "priceMax": 35000,
+      "discountPct": 20,
+      "licenseNumber": "HALL-SHR-22",
+      "phone": "01100000201",
+      "description": "قاعة مكيفة ومناسبة لباقات تيسير الزواج تسع من 100 حتى 280 فرد مع إضاءة وتنظيم كامل.",
+      "ratingAvg": 4.7,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "category": "wedding_hall",
+      "name": "قاعة لؤلؤة النيل — باقات اقتصادية",
+      "governorate": "القاهرة",
+      "city": "المعادي",
+      "priceMin": 25000,
+      "priceMax": 55000,
+      "discountPct": 15,
+      "licenseNumber": "HALL-CAI-88",
+      "phone": "01100000202",
+      "description": "إطلالة مفتوحة وتجهيز راقٍ لكتب الكتاب والخطوبة والزفاف بخصم خاص لأعضاء منصة مودة.",
+      "ratingAvg": 4.8,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 6,
+      "category": "wedding_hall",
+      "name": "قاعة الياسمين العائلية",
+      "governorate": "الجيزة",
+      "city": "6 أكتوبر",
+      "priceMin": 20000,
+      "priceMax": 42000,
+      "discountPct": 18,
+      "licenseNumber": "HALL-GIZ-45",
+      "phone": "01100000203",
+      "description": "باقات عائلية متكاملة تشمل الكوشة والصوتيات والضيافة بدون رسوم مخفية.",
+      "ratingAvg": 4.6,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 7,
+      "category": "furniture",
+      "name": "معرض البيت الأصيل للأثاث العصري",
+      "governorate": "دمياط",
+      "city": "دمياط الجديدة",
+      "priceMin": 65000,
+      "priceMax": 140000,
+      "discountPct": 12,
+      "licenseNumber": "FUR-DMT-17",
+      "phone": "01200000301",
+      "description": "تجهيز شقة كاملة (نوم، سفرة، أطفال، انتريه) بخشب زان وضمان 5 سنوات مع توصيل للمحافظات.",
+      "ratingAvg": 4.8,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 8,
+      "category": "furniture",
+      "name": "دار التيسير لتجهيزات العرائس والأجهزة",
+      "governorate": "الشرقية",
+      "city": "العاشر من رمضان",
+      "priceMin": 40000,
+      "priceMax": 95000,
+      "discountPct": 10,
+      "licenseNumber": "FUR-SHR-31",
+      "phone": "01200000302",
+      "description": "عروض مجمعة للأجهزة الكهربائية الأساسية ومفروشات المنزل بأسعار الجملة للمقبلين على الزواج.",
+      "ratingAvg": 4.7,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 9,
+      "category": "event_planner",
+      "name": "أجواء لتنظيم حفلات كتب الكتاب والزفاف",
+      "governorate": "القاهرة",
+      "city": "مصر الجديدة",
+      "priceMin": 7000,
+      "priceMax": 22000,
+      "discountPct": 15,
+      "licenseNumber": "PLN-CAI-54",
+      "phone": "01500000401",
+      "description": "تنسيق ديكورات بسيطة وراقية للبيت أو المسجد أو القاعة مع إدارة كاملة لميزانية الحفل.",
+      "ratingAvg": 4.8,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 10,
+      "category": "event_planner",
+      "name": "لمسة سكن لتنظيم المناسبات الهادئة",
+      "governorate": "الجيزة",
+      "city": "الدقي",
+      "priceMin": 5500,
+      "priceMax": 16000,
+      "discountPct": 15,
+      "licenseNumber": "PLN-GIZ-19",
+      "phone": "01500000402",
+      "description": "مناسبات خطوبة وكتب كتاب راقية ومختصرة بأسعار تساعد على خفض تكاليف الزواج.",
+      "ratingAvg": 4.7,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 11,
+      "category": "photography",
+      "name": "عدسة مودة لتوثيق المناسبات والزفاف",
+      "governorate": "الإسكندرية",
+      "city": "شرق الإسكندرية",
+      "priceMin": 3500,
+      "priceMax": 9000,
+      "discountPct": 20,
+      "licenseNumber": "PHO-ALX-09",
+      "phone": "01000000501",
+      "description": "تصوير فوتوغرافي وفيديو عائلي محترم مع تسليم ألبوم ديجيتال عالي الجودة خلال 7 أيام.",
+      "ratingAvg": 4.8,
+      "isVerified": true,
+      "isActive": true
+    },
+    {
+      "id": 12,
+      "category": "photography",
+      "name": "نور ستوديو — تصوير كتب الكتاب",
+      "governorate": "الدقهلية",
+      "city": "المنصورة",
+      "priceMin": 2500,
+      "priceMax": 7500,
+      "discountPct": 15,
+      "licenseNumber": "PHO-DKH-14",
+      "phone": "01000000502",
+      "description": "باقات تصوير مرنة لكتب الكتاب والخطوبة بأسعار مناسبة للشباب وخصم خاص لأعضاء مودة.",
+      "ratingAvg": 4.6,
+      "isVerified": true,
+      "isActive": true
+    }
+  ],
+  "serviceReviews": [],
+  "serviceBookings": [],
+  "aiConversations": {},
+  "auditLogs": [
+    {
+      "id": 1,
+      "action": "admin_login",
+      "targetType": "session",
+      "targetId": "admin",
+      "details": "دخول ناجح للوحة الإدارة",
+      "ipAddress": "::1",
+      "createdAt": "٢١‏/١٢‏/٢٠٢٦، ١٢:٢٦:٢٨ م",
+      "isoDate": "2026-12-21T10:26:29.070Z"
+    }
+  ],
+  "otpCodes": {}
 }

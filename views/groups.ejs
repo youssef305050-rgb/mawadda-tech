@@ -1,275 +1,188 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>مجموعات الشات مع الأصدقاء — منصة مودة</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مجموعات النقاش الأسري — مودة تك</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    :root {
-      --mw-emerald: #166534;
-      --mw-emerald-light: #15803d;
-      --mw-gold: #b45309;
-    }
-    body {
-      color: #0f172a !important;
-    }
-    .mw-topbar {
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(22, 101, 52, 0.15);
-      padding: 12px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 1000;
-    }
-    .mw-brand-logo {
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--mw-emerald);
-      text-decoration: none;
-    }
-    .mw-brand-logo span {
-      color: var(--mw-gold);
-    }
-    .mw-nav-links {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .mw-nav-links a {
-      text-decoration: none;
-      color: #1e293b;
-      font-weight: 700;
-      font-size: 0.92rem;
-      padding: 7px 14px;
-      border-radius: 10px;
-    }
-    .mw-nav-links a:hover {
-      background: #f0fdf4;
-      color: var(--mw-emerald);
-    }
-    .mw-groups-shell {
-      max-width: 960px;
-      margin: 30px auto;
-      padding: 0 16px 60px;
-    }
-    .mw-card-light {
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(22, 101, 52, 0.16);
-      border-radius: 20px;
-      padding: 24px;
-      box-shadow: 0 12px 32px rgba(20, 83, 45, 0.08);
-      margin-bottom: 22px;
-    }
-    .mw-input-field {
-      width: 100%;
-      padding: 11px 14px;
-      border-radius: 12px;
-      border: 1.5px solid #cbd5e1;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 0.95rem;
-      box-sizing: border-box;
-      appearance: auto !important;
-    }
-    .mw-friends-picker {
-      max-height: 150px;
-      overflow-y: auto;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 12px;
-      padding: 10px;
-      background: #f8fafc;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 8px;
-    }
-    .mw-friend-check {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: #ffffff;
-      padding: 6px 10px;
-      border-radius: 8px;
-      border: 1px solid #e2e8f0;
-      font-size: 0.88rem;
-      cursor: pointer;
-    }
-    .mw-btn {
-      padding: 10px 18px;
-      border-radius: 12px;
-      font-weight: 700;
-      font-size: 0.95rem;
-      border: 1.5px solid #cbd5e1;
-      background: #ffffff;
-      color: #1e293b;
-      cursor: pointer;
-    }
-    .mw-btn.primary {
-      background: linear-gradient(135deg, var(--mw-emerald), var(--mw-emerald-light));
-      color: #ffffff;
-      border-color: transparent;
-    }
-    .mw-chat-stream {
-      max-height: 260px;
-      overflow-y: auto;
-      padding: 14px;
-      border-radius: 14px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      margin: 14px 0;
-    }
-    .mw-msg-bubble {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      padding: 10px 14px;
-      border-radius: 12px;
-      margin-bottom: 8px;
-    }
-    .mw-msg-bubble.mine {
-      background: #f0fdf4;
-      border-color: #bbf7d0;
-    }
+    .groups-layout { display:grid; grid-template-columns:300px 1fr; gap:18px; align-items:start; }
+    .grp-item { display:block; padding:11px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; color:inherit; text-decoration:none !important; background:#fff; }
+    .grp-item.active { border-color:var(--primary); background:var(--primary-soft); }
+    .grp-msgs { height:380px; overflow-y:auto; padding:14px; background:var(--bg); border:1px solid var(--border); border-radius:12px; display:flex; flex-direction:column; gap:10px; }
+    .g-msg { max-width:80%; padding:8px 12px; border-radius:12px; background:#fff; border:1px solid var(--border); align-self:flex-end; }
+    .g-msg.me { background:var(--primary); color:#fff; border:0; align-self:flex-start; }
+    .g-msg.flagged { border:1px solid var(--danger) !important; }
+    .g-meta { font-size:.73rem; opacity:.8; margin-bottom:2px; font-weight:700; }
+    @media (max-width:860px) { .groups-layout { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
-  <header class="mw-topbar">
-    <a href="/" class="mw-brand-logo">مودة <span>تك</span></a>
-    <nav class="mw-nav-links" id="mw-lang-slot">
-      <a href="/">الأعضاء</a>
-      <a href="/groups">المجموعات</a>
-      <a href="/quiz">اختبار التوافق</a>
-      <a href="/inbox">الرسائل (<%= inboxCount %>)</a>
-      <a href="/profile/<%= currentUser.id %>">ملفي</a>
-    </nav>
-  </header>
+  <%- include('partials/navbar') %>
 
-  <main class="mw-groups-shell">
-    <div class="mw-card-light" style="text-align: center;">
-      <h1 style="margin: 0 0 6px; color: var(--mw-emerald);">مجموعات المحادثة مع الأصدقاء</h1>
-      <p style="margin: 0; color: #475569;">أنشئ مجموعة، ادعُ أصدقاءك من الأعضاء، وابدأ المحادثة فوراً تحت إشراف إدارة المنصة</p>
+  <main class="container">
+    <div class="section-head">
+      <div>
+        <h1>مجموعات النقاش والتوعية الأسرية</h1>
+        <p class="muted" style="margin:2px 0 0;">مساحات جماعية بإشراف الإدارة لمناقشة قضايا التوافق والأسرة بأدب ووضوح.</p>
+      </div>
     </div>
 
-    <% if (created) { %>
-      <div style="background: #ecfdf5; border: 2px solid #059669; color: #065f46; padding: 14px 18px; border-radius: 14px; font-weight: 700; margin-bottom: 18px;">
-        تم إنشاء المجموعة بنجاح! يمكنك أنت وأصدقاؤك الدردشة فيها الآن.
-      </div>
-    <% } %>
+    <% if (msg) { %><div class="alert alert-ok"><%= msg %></div><% } %>
 
-    <% if (errorMsg) { %>
-      <div style="background: #fef2f2; border: 2px solid #dc2626; color: #7f1d1d; padding: 14px 18px; border-radius: 14px; font-weight: 700; margin-bottom: 18px;">
-        ⚠️ <%= errorMsg %>
-      </div>
-    <% } %>
-
-    <div class="mw-card-light">
-      <h3 style="margin-top: 0; color: var(--mw-emerald);">إنشاء مجموعة جديدة للمحادثة</h3>
-      <form action="/groups/create" method="POST">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-          <div>
-            <label style="display: block; font-weight: 700; margin-bottom: 6px;">اسم المجموعة</label>
-            <input type="text" name="title" class="mw-input-field" required maxlength="80">
-          </div>
-          <div>
-            <label style="display: block; font-weight: 700; margin-bottom: 6px;">خصوصية المجموعة</label>
-            <select name="privacy" class="mw-input-field">
-              <option value="friends">مجموعة خاصة بالأصدقاء المدعوين فقط</option>
-              <option value="public">مجموعة عامة لجميع الأعضاء</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="margin-bottom: 12px;">
-          <label style="display: block; font-weight: 700; margin-bottom: 6px;">وصف أو موضوع المجموعة</label>
-          <textarea name="topic" rows="2" class="mw-input-field" maxlength="240"></textarea>
-        </div>
-
-        <div style="margin-bottom: 16px;">
-          <label style="display: block; font-weight: 700; margin-bottom: 6px;">اختيار الأصدقاء لدعوتهم إلى المجموعة</label>
-          <div class="mw-friends-picker">
-            <% (availableFriends || []).forEach(friend => { %>
-              <label class="mw-friend-check">
-                <input type="checkbox" name="invitedIds" value="<%= friend.id %>">
-                <span><%= friend.name %> (<%= friend.memberCode %>)</span>
-              </label>
-            <% }) %>
-          </div>
-        </div>
-
-        <button type="submit" class="mw-btn primary" style="width: 100%;">إنشاء المجموعة وبدء المحادثة</button>
-      </form>
-    </div>
-
-    <h3 style="color: var(--mw-emerald); margin-bottom: 14px;">المجموعات المتاحة لك (<%= groups.length %>)</h3>
-    <% if (!groups || groups.length === 0) { %>
-      <div class="mw-card-light" style="color: #475569;">لا توجد مجموعات متاحة حالياً. أنشئ أول مجموعة بالأعلى!</div>
-    <% } else { %>
-      <% groups.forEach(g => { %>
-        <div class="mw-card-light">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
-            <div>
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <h3 style="margin: 0; color: #0f172a;"><%= g.title %></h3>
-                <span style="background: #fffbeb; color: var(--mw-gold); border: 1px solid #fde68a; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;">
-                  <%= g.privacy === 'friends' ? 'أصدقاء مدعوون' : 'عامة' %>
-                </span>
-              </div>
-              <small style="color: #475569;">بواسطة: <%= g.creatorName %> (<%= g.creatorCode %>) • الأعضاء المشاركون: <%= (g.members || []).length %></small>
-            </div>
-
-            <% if (!(g.members || []).includes(currentUser.id)) { %>
-              <form action="/groups/<%= g.id %>/join" method="POST">
-                <button type="submit" class="mw-btn">انضمام للمجموعة</button>
-              </form>
-            <% } %>
-          </div>
-
-          <p style="margin: 10px 0; color: #334155;"><%= g.topic %></p>
-
-          <% if (g.creatorId === currentUser.id) { %>
-            <form action="/groups/<%= g.id %>/invite" method="POST" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
-              <select name="friendId" class="mw-input-field" style="max-width: 280px;" required>
-                <option value="">إضافة صديق جديد للمجموعة...</option>
-                <% (availableFriends || []).filter(f => !(g.members || []).includes(f.id)).forEach(f => { %>
-                  <option value="<%= f.id %>"><%= f.name %> (<%= f.memberCode %>)</option>
-                <% }) %>
-              </select>
-              <button type="submit" class="mw-btn">إضافة الصديق</button>
-            </form>
-          <% } %>
-
-          <div class="mw-chat-stream">
-            <% if (!g.messages || g.messages.length === 0) { %>
-              <small style="color: #64748b;">لا توجد رسائل في هذه المجموعة بعد. اكتب أول رسالة!</small>
-            <% } else { %>
-              <% g.messages.forEach(m => { %>
-                <div class="mw-msg-bubble <%= m.senderId === currentUser.id ? 'mine' : '' %>">
-                  <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                    <strong style="color: var(--mw-emerald);"><%= m.senderName %> (<%= m.senderCode %>)</strong>
-                    <small style="color: #64748b;"><%= m.time %></small>
-                  </div>
-                  <div><%= m.text %></div>
+    <div class="groups-layout">
+      <aside>
+        <div class="card">
+          <h3 style="margin:0 0 10px;">المجموعات المتاحة</h3>
+          <% if (!groups.length) { %>
+            <p class="muted" style="margin:0;">لا توجد مجموعات حالياً.</p>
+          <% } else { %>
+            <% groups.forEach(g => { %>
+              <a class="grp-item <%= (activeGroup && Number(activeGroup.id) === Number(g.id)) ? 'active' : '' %>" href="/groups?active=<%= g.id %>">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="color:var(--primary);"><%= g.name %></strong>
+                  <% if (g.status !== 'approved') { %><span class="badge badge-warn"><%= statusLabels[g.status] || g.status %></span><% } %>
                 </div>
-              <% }) %>
-            <% } %>
-          </div>
+                <div class="muted" style="font-size:.8rem;margin-top:2px;"><%= g.description %></div>
+              </a>
+            <% }) %>
+          <% } %>
+        </div>
 
-          <form action="/groups/<%= g.id %>/message" method="POST" style="display: flex; gap: 8px;">
-            <input type="text" name="message" class="mw-input-field" required maxlength="1000" style="flex: 1;" aria-label="اكتب رسالتك في المجموعة">
-            <button type="submit" class="mw-btn primary">إرسال</button>
+        <div class="card" style="margin-top:16px;">
+          <h3 style="margin:0 0 10px;">اقترح مجموعة جديدة</h3>
+          <form method="POST" action="/groups/create" style="display:grid;gap:10px;">
+            <div class="field">
+              <label for="gName">اسم المجموعة</label>
+              <input id="gName" name="name" type="text" maxlength="80" placeholder="مثال: نصائح ما قبل الخطبة" required>
+            </div>
+            <div class="field">
+              <label for="gDesc">الوصف المختصر</label>
+              <textarea id="gDesc" name="description" maxlength="300" style="min-height:70px;" placeholder="الهدف من المجموعة..."></textarea>
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit">إرسال للمراجعة</button>
           </form>
         </div>
-      <% }) %>
-    <% } %>
+      </aside>
+
+      <section class="card">
+        <% if (!activeGroup) { %>
+          <div class="empty-state">اختر مجموعة معتمدة من القائمة الجانبية لعرض النقاش والمشاركة.</div>
+        <% } else { %>
+          <div class="section-head" style="margin-bottom:10px;">
+            <div>
+              <h2 style="font-size:1.18rem;"><%= activeGroup.name %></h2>
+              <div class="muted" style="font-size:.85rem;"><%= activeGroup.description %></div>
+            </div>
+            <span class="badge <%= activeGroup.status === 'approved' ? 'badge-ok' : 'badge-warn' %>">
+              <%= statusLabels[activeGroup.status] || activeGroup.status %>
+            </span>
+          </div>
+
+          <div id="grpWarn" class="alert alert-warn" style="display:none;margin-bottom:10px;"></div>
+
+          <div class="grp-msgs" id="grpMsgs">
+            <% if (!activeMessages.length) { %>
+              <div id="grpEmpty" class="muted" style="text-align:center;margin:auto;">لا توجد رسائل بعد في هذه المجموعة.</div>
+            <% } %>
+            <% activeMessages.forEach(m => { const isMe = Number(m.senderId) === Number(currentUser.id); %>
+              <div class="g-msg <%= isMe ? 'me' : '' %> <%= m.isFlagged ? 'flagged' : '' %>" data-id="<%= m.id %>">
+                <div class="g-meta"><%= isMe ? 'أنت' : m.senderName %> • <%= m.time %></div>
+                <div style="white-space:pre-wrap;word-wrap:break-word;"><%= m.text %></div>
+              </div>
+            <% }) %>
+          </div>
+
+          <% if (activeGroup.status === 'approved') { %>
+            <form id="grpForm" method="POST" action="/groups/<%= activeGroup.id %>/message" style="display:flex;gap:8px;margin-top:12px;">
+              <input id="grpInput" name="text" type="text" maxlength="1000" placeholder="شارك برأيك باحترام..." autocomplete="off" style="flex:1;padding:10px 12px;border:1px solid var(--border);border-radius:10px;" required>
+              <button class="btn btn-primary" type="submit" id="grpSendBtn">إرسال</button>
+            </form>
+          <% } else { %>
+            <div class="alert alert-warn" style="margin:12px 0 0;">هذه المجموعة قيد مراجعة الإدارة وسيُفتح النشر فور اعتمادها.</div>
+          <% } %>
+        <% } %>
+      </section>
+    </div>
   </main>
 
-  <script src="/js/lang.js"></script>
+  <%- include('partials/widgets') %>
+
+  <% if (activeGroup && activeGroup.status === 'approved') { %>
+  <script>
+    (function () {
+      const groupId = <%= Number(activeGroup.id) %>;
+      const myId = <%= Number(currentUser.id) %>;
+      const box = document.getElementById('grpMsgs');
+      const form = document.getElementById('grpForm');
+      const input = document.getElementById('grpInput');
+      const sendBtn = document.getElementById('grpSendBtn');
+      const warn = document.getElementById('grpWarn');
+      const seen = new Set();
+
+      document.querySelectorAll('.g-msg[data-id]').forEach(el => seen.add(String(el.dataset.id)));
+      box.scrollTop = box.scrollHeight;
+
+      function addGroupMsg(m) {
+        if (m.id && seen.has(String(m.id))) return;
+        if (m.id) seen.add(String(m.id));
+        const emp = document.getElementById('grpEmpty');
+        if (emp) emp.remove();
+        const isMe = Number(m.senderId) === myId;
+        const wrap = document.createElement('div');
+        wrap.className = 'g-msg' + (isMe ? ' me' : '') + (m.isFlagged ? ' flagged' : '');
+        wrap.dataset.id = m.id || '';
+        const meta = document.createElement('div');
+        meta.className = 'g-meta';
+        meta.textContent = (isMe ? 'أنت' : (m.senderName || 'عضو')) + ' • ' + (m.time || '');
+        const txt = document.createElement('div');
+        txt.style.cssText = 'white-space:pre-wrap;word-wrap:break-word;';
+        txt.textContent = m.text || '';
+        wrap.appendChild(meta);
+        wrap.appendChild(txt);
+        box.appendChild(wrap);
+        box.scrollTop = box.scrollHeight;
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        sendBtn.disabled = true;
+        try {
+          const res = await fetch('/groups/' + groupId + '/message', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({ text })
+          });
+          const data = await res.json();
+          if (res.ok && data.message) {
+            addGroupMsg(data.message);
+            input.value = '';
+            if (data.warning) { warn.style.display = 'block'; warn.textContent = data.warning; }
+          } else {
+            warn.style.display = 'block';
+            warn.textContent = data.error || 'تعذر الإرسال.';
+          }
+        } catch {
+          warn.style.display = 'block'; warn.textContent = 'خطأ في الاتصال بالخادم.';
+        } finally {
+          sendBtn.disabled = false;
+        }
+      });
+
+      setInterval(async () => {
+        try {
+          const res = await fetch('/api/groups/' + groupId + '/messages');
+          if (!res.ok) return;
+          const data = await res.json();
+          if (Array.isArray(data.messages)) data.messages.forEach(addGroupMsg);
+        } catch {}
+      }, 5000);
+    })();
+  </script>
+  <% } %>
 </body>
 </html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>وضع ولي الأمر والإشراف العائلي — مودة تك</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <%- include('partials/navbar') %>
+
+  <main class="narrow">
+    <div class="section-head">
+      <div>
+        <h1>الإشراف العائلي (بوابة ولي الأمر)</h1>
+        <p class="muted" style="margin:2px 0 0;">يتيح لولي الأمر متابعة ملخص الأمان والتوافق والمحادثات بشكل شفاف ومحترم للخصوصية.</p>
+      </div>
+    </div>
+
+    <% if (msg) { %><div class="alert alert-ok"><%= msg %></div><% } %>
+    <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
+
+    <% if (newAccessCode) { %>
+      <section class="card" style="background:var(--gold-soft);border-color:#e6cc9d;">
+        <h3 style="margin:0 0 6px;color:#7a5418;">كود متابعة ولي الأمر (يظهر مرة واحدة فقط)</h3>
+        <p style="margin:0 0 8px;">سلّم البيانات التالية لولي الأمر للدخول إلى بوابة المتابعة:</p>
+        <div class="kv-grid">
+          <div class="kv"><span>كود العضو</span><strong><%= currentUser ? currentUser.memberCode : '' %></strong></div>
+          <div class="kv"><span>كود ولي الأمر</span><strong style="letter-spacing:2px;font-size:1.15rem;"><%= newAccessCode %></strong></div>
+        </div>
+      </section>
+    <% } %>
+
+    <% if (currentUser) { %>
+      <section class="card">
+        <div class="section-head" style="margin-bottom:10px;">
+          <h2 style="font-size:1.12rem;">إعدادات ولي الأمر لحسابك</h2>
+          <% if (myGuardian && myGuardian.isActive) { %>
+            <span class="badge badge-ok">مفعّل</span>
+          <% } else { %>
+            <span class="badge">غير مفعّل</span>
+          <% } %>
+        </div>
+
+        <% if (myGuardian && myGuardian.isActive) { %>
+          <div class="kv-grid" style="margin-bottom:14px;">
+            <div class="kv"><span>الاسم</span><strong><%= myGuardian.guardianName %></strong></div>
+            <div class="kv"><span>صلة القرابة</span><strong><%= relationLabels[myGuardian.relation] || myGuardian.relation %></strong></div>
+            <div class="kv"><span>رقم الهاتف</span><strong><%= myGuardian.guardianPhone %></strong></div>
+            <div class="kv"><span>إشعار بالمحادثات</span><strong><%= myGuardian.requireGuardianInChat ? 'مفعّل' : 'اختياري' %></strong></div>
+          </div>
+          <form method="POST" action="/guardian/remove" style="margin-bottom:14px;">
+            <button class="btn btn-danger btn-sm" type="submit">تعطيل وضع ولي الأمر</button>
+          </form>
+        <% } %>
+
+        <form method="POST" action="/guardian" style="display:grid;gap:12px;">
+          <div class="grid-3">
+            <div class="field">
+              <label for="gName">اسم ولي الأمر (ثنائي على الأقل)</label>
+              <input id="gName" name="guardianName" type="text" value="<%= myGuardian ? myGuardian.guardianName : '' %>" placeholder="مثال: سمير رزق" required>
+            </div>
+            <div class="field">
+              <label for="gRel">صلة القرابة</label>
+              <select id="gRel" name="relation">
+                <% Object.entries(relationLabels || {}).forEach(([k, lbl]) => { %>
+                  <option value="<%= k %>" <%= (myGuardian && myGuardian.relation === k) ? 'selected' : '' %>><%= lbl %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="field">
+              <label for="gPhone">رقم موبايل ولي الأمر</label>
+              <input id="gPhone" name="guardianPhone" type="tel" pattern="01[0125][0-9]{8}" value="<%= myGuardian ? myGuardian.guardianPhone : '' %>" placeholder="01012345678" required>
+            </div>
+          </div>
+
+          <label style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;">
+            <input type="checkbox" name="requireGuardianInChat" value="1" <%= (!myGuardian || myGuardian.requireGuardianInChat) ? 'checked' : '' %> style="accent-color:var(--primary);width:17px;height:17px;">
+            إظهار شارة «بإشراف ولي الأمر» في الملف الشخصي وأعلى المحادثات
+          </label>
+
+          <div>
+            <button class="btn btn-primary" type="submit"><%= (myGuardian && myGuardian.isActive) ? 'تحديث البيانات وتوليد كود جديد' : 'تفعيل الإشراف العائلي' %></button>
+          </div>
+        </form>
+      </section>
+    <% } %>
+
+    <!-- بوابة متابعة ولي الأمر (متاحة بدون تسجيل دخول) -->
+    <section class="card">
+      <h2 style="margin:0 0 6px;font-size:1.12rem;color:var(--primary);">دخول بوابة المتابعة لولي الأمر</h2>
+      <p class="muted" style="margin:0 0 14px;">أدخل كود العضو وكود ولي الأمر للاطلاع على تقرير الإشراف (قراءة فقط دون عرض نصوص خاصة).</p>
+      <form method="POST" action="/guardian/portal" style="display:grid;gap:12px;">
+        <div class="grid-2">
+          <div class="field">
+            <label for="pMemberCode">كود العضو</label>
+            <input id="pMemberCode" name="memberCode" type="text" placeholder="مثال: MW-1234" required>
+          </div>
+          <div class="field">
+            <label for="pAccessCode">كود ولي الأمر</label>
+            <input id="pAccessCode" name="accessCode" type="text" placeholder="مثال: A1B2C3" required>
+          </div>
+        </div>
+        <div><button class="btn btn-gold" type="submit">عرض تقرير الإشراف</button></div>
+      </form>
+    </section>
+
+    <% if (portalReport) { %>
+      <section class="card">
+        <div class="section-head" style="margin-bottom:10px;">
+          <div>
+            <h2 style="font-size:1.12rem;">تقرير الإشراف — <%= portalReport.member.name %></h2>
+            <div class="muted" style="font-size:.86rem;">ولي الأمر: <strong><%= portalReport.guardianName %></strong> (<%= portalReport.relationLabel %>)</div>
+          </div>
+          <span class="badge badge-ok"><%= portalReport.requireGuardianInChat ? 'إشراف مشدّد مفعّل' : 'إشراف متابعة' %></span>
+        </div>
+
+        <% if (!portalReport.conversations.length) { %>
+          <p class="muted" style="margin:0;">لا توجد محادثات نشطة لهذا الحساب حتى الآن.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>الطرف الآخر</th>
+                  <th>الكود</th>
+                  <th>المدينة</th>
+                  <th>التوثيق</th>
+                  <th>التوافق</th>
+                  <th>الرسائل</th>
+                  <th>تنبيهات رقابية</th>
+                  <th>آخر تواصل</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% portalReport.conversations.forEach(c => { %>
+                  <tr>
+                    <td><strong><%= c.partnerName %></strong></td>
+                    <td><%= c.partnerCode %></td>
+                    <td><%= c.partnerCity %></td>
+                    <td><% if (c.partnerVerified) { %><span class="badge badge-ok">✔ موثّق</span><% } else { %><span class="badge">غير موثّق</span><% } %></td>
+                    <td><span class="badge badge-match"><%= c.matchScore %>%</span></td>
+                    <td><%= c.messageCount %></td>
+                    <td><% if (c.flaggedCount > 0) { %><span class="badge badge-danger"><%= c.flaggedCount %></span><% } else { %><span class="badge badge-ok">0</span><% } %></td>
+                    <td><%= c.lastMessageTime %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+    <% } %>
+  </main>
+
+  <%- include('partials/widgets') %>
+</body>
+</html>

@@ -1,270 +1,234 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>تسجيل الدخول وإنشاء حساب — منصة مودة</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تسجيل الدخول / إنشاء حساب — مودة تك</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/style.css">
-  <style>
-    .mw-error-banner {
-      background: #fef2f2;
-      border: 2px solid #dc2626;
-      color: #7f1d1d;
-      padding: 14px 18px;
-      border-radius: 12px;
-      font-size: 1.05rem;
-      font-weight: 700;
-      line-height: 1.6;
-      margin-bottom: 18px;
-    }
-    .mw-auth-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
-      gap: 20px;
-      align-items: start;
-    }
-    select#regGovernorate,
-    select#regCity {
-      appearance: auto !important;
-      -webkit-appearance: menulist !important;
-      background-color: #ffffff !important;
-      color: #0f172a !important;
-      opacity: 1 !important;
-      visibility: visible !important;
-      display: block !important;
-      width: 100% !important;
-    }
-  </style>
 </head>
 <body>
-  <header class="navbar">
-    <div class="nav-brand">
-      <a href="/" class="logo">مودة <span>تك</span></a>
-    </div>
-    <nav class="nav-links">
-      <a href="/admin">لوحة الإدارة</a>
-    </nav>
-  </header>
+  <%- include('partials/navbar') %>
 
-  <main class="container" style="max-width: 980px; margin: 26px auto; padding: 0 16px;">
-    <section class="hero" style="text-align: center; margin-bottom: 22px;">
-      <h1>منصة مودة للزواج الذكي</h1>
-      <p>تعارف جاد وتوافق أسري بخصوصية كاملة</p>
-    </section>
-
-    <% if (errorMsg) { %>
-      <div class="mw-error-banner" role="alert">
-        ⚠️ <%= errorMsg %>
+  <main class="narrow" style="max-width:680px;">
+    <div class="card" style="padding:26px;">
+      <div style="text-align:center;margin-bottom:18px;">
+        <h1 style="margin:0;color:var(--primary);font-size:1.55rem;">مرحباً بك في مودة تك</h1>
+        <p class="muted" style="margin:4px 0 0;">زواج جاد بإشراف عائلي، توثيق هوية رسمي، ومطابقة ذكية</p>
       </div>
-    <% } %>
 
-    <% if (currentUser) { %>
-      <div class="card" style="padding: 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div>
-          أنت مسجل حالياً باسم <strong><%= currentUser.name %></strong> — كود العضوية: <strong><%= currentUser.memberCode %></strong>
+      <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
+      <% if (msg) { %><div class="alert alert-ok"><%= msg %></div><% } %>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn <%= tab !== 'register' ? 'active' : '' %>" data-tab="login">تسجيل الدخول</button>
+        <button type="button" class="tab-btn <%= tab === 'register' ? 'active' : '' %>" data-tab="register">إنشاء حساب جديد</button>
+      </div>
+
+      <!-- نموذج الدخول -->
+      <form id="loginForm" method="POST" action="/login" style="<%= tab === 'register' ? 'display:none;' : '' %>display:grid;gap:14px;">
+        <input type="hidden" name="mode" value="login">
+        <div class="field">
+          <label for="identifier">البريد الإلكتروني أو رقم الموبايل أو كود العضو</label>
+          <input id="identifier" name="identifier" type="text" placeholder="مثال: MW-1234 أو 010xxxxxxxx" required>
         </div>
-        <div style="display: flex; gap: 8px;">
-          <a href="/" class="btn btn-primary">صفحة الأعضاء</a>
-          <a href="/logout" class="btn btn-outline">تسجيل الخروج</a>
+        <div class="field">
+          <label for="loginPass">كلمة المرور</label>
+          <input id="loginPass" name="password" type="password" placeholder="أدخل كلمة المرور" required>
         </div>
-      </div>
-    <% } %>
+        <button class="btn btn-primary btn-block" type="submit">دخول إلى المنصة</button>
+      </form>
 
-    <div class="mw-auth-grid">
-      <div class="card" style="padding: 24px;">
-        <h2 style="margin-top: 0;">تسجيل الدخول</h2>
-        <form action="/signin" method="POST">
-          <div class="form-group">
-            <label>الاسم أو رقم العضوية</label>
-            <input type="text" name="identifier" required>
+      <!-- نموذج التسجيل -->
+      <form id="registerForm" method="POST" action="/login" style="<%= tab !== 'register' ? 'display:none;' : '' %>display:grid;gap:14px;">
+        <input type="hidden" name="mode" value="register">
+        <input type="hidden" name="avatarBase64" id="regAvatarBase64">
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="regName">الاسم الثنائي أو الثلاثي الحقيقي</label>
+            <input id="regName" name="name" type="text" placeholder="مثال: أحمد محمود" required>
           </div>
-
-          <div class="form-group">
-            <label>الرقم السري</label>
-            <div style="position: relative; display: flex; align-items: center;">
-              <input type="password" name="password" id="signinPass" required style="width: 100%; padding-left: 42px;">
-              <button type="button" onclick="togglePass('signinPass', this)" aria-label="إظهار أو إخفاء كلمة السر"
-                style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
-            </div>
+          <div class="field">
+            <label for="regEmail">البريد الإلكتروني</label>
+            <input id="regEmail" name="email" type="email" placeholder="name@example.com" required>
           </div>
+        </div>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">دخول</button>
-        </form>
-      </div>
-
-      <div class="card" style="padding: 24px;">
-        <h2 style="margin-top: 0;">إنشاء حساب جديد</h2>
-        <form action="/login" method="POST">
-          <div class="form-group">
-            <label>الاسم الحقيقي (ثنائي على الأقل)</label>
-            <input type="text" name="name" required>
+        <div class="grid-2">
+          <div class="field">
+            <label for="regPhone">رقم الموبايل المصري</label>
+            <input id="regPhone" name="phone" type="tel" pattern="01[0125][0-9]{8}" placeholder="01012345678" required>
           </div>
-
-          <div class="form-group">
-            <label>الرقم السري (4 أحرف أو أرقام على الأقل)</label>
-            <div style="position: relative; display: flex; align-items: center;">
-              <input type="password" name="password" id="signupPass" minlength="4" required style="width: 100%; padding-left: 42px;">
-              <button type="button" onclick="togglePass('signupPass', this)" aria-label="إظهار أو إخفاء كلمة السر"
-                style="position: absolute; left: 10px; background: transparent; border: none; color: inherit; cursor: pointer; font-size: 1.1rem;">👁️</button>
-            </div>
+          <div class="field">
+            <label for="regPass">كلمة المرور (8 أحرف على الأقل)</label>
+            <input id="regPass" name="password" type="password" minlength="8" placeholder="••••••••" required>
           </div>
+        </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="form-group">
-              <label>النوع</label>
-              <select name="gender" required>
-                <option value="ذكر">ذكر</option>
-                <option value="أنثى">أنثى</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>يبحث عن</label>
-              <select name="seeking" required>
-                <option value="أنثى">أنثى</option>
-                <option value="ذكر">ذكر</option>
-              </select>
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="form-group">
-              <label>العمر</label>
-              <input type="number" name="age" min="18" max="75" required>
-            </div>
-            <div class="form-group">
-              <label>الوظيفة</label>
-              <input type="text" name="job">
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="form-group">
-              <label>المحافظة</label>
-              <select name="governorate" id="regGovernorate" required>
-                <option value="">اختر المحافظة</option>
-                <option value="القاهرة">القاهرة</option>
-                <option value="الجيزة">الجيزة</option>
-                <option value="الشرقية">الشرقية</option>
-                <option value="الدقهلية">الدقهلية</option>
-                <option value="الإسكندرية">الإسكندرية</option>
-                <option value="الغربية">الغربية</option>
-                <option value="المنوفية">المنوفية</option>
-                <option value="القليوبية">القليوبية</option>
-                <option value="البحيرة">البحيرة</option>
-                <option value="كفر الشيخ">كفر الشيخ</option>
-                <option value="دمياط">دمياط</option>
-                <option value="بورسعيد">بورسعيد</option>
-                <option value="الإسماعيلية">الإسماعيلية</option>
-                <option value="السويس">السويس</option>
-                <option value="الفيوم">الفيوم</option>
-                <option value="بني سويف">بني سويف</option>
-                <option value="المنيا">المنيا</option>
-                <option value="أسيوط">أسيوط</option>
-                <option value="سوهاج">سوهاج</option>
-                <option value="قنا">قنا</option>
-                <option value="الأقصر">الأقصر</option>
-                <option value="أسوان">أسوان</option>
-                <option value="البحر الأحمر">البحر الأحمر</option>
-                <option value="مطروح">مطروح</option>
-                <option value="شمال سيناء">شمال سيناء</option>
-                <option value="جنوب سيناء">جنوب سيناء</option>
-                <option value="الوادي الجديد">الوادي الجديد</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>المدينة / المركز</label>
-              <select name="cityName" id="regCity" required>
-                <option value="">اختر المحافظة أولاً</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>صلاحية ظهور الصورة الشخصية</label>
-            <select name="avatarPrivacy">
-              <option value="all">ظاهرة لجميع الأعضاء</option>
-              <option value="compatible">للمتوافقين (75%+) أو VIP فقط</option>
+        <div class="grid-3">
+          <div class="field">
+            <label for="regGender">النوع</label>
+            <select id="regGender" name="gender" required>
+              <option value="ذكر">ذكر</option>
+              <option value="أنثى">أنثى</option>
             </select>
           </div>
-
-          <div class="form-group">
-            <label>نبذة مختصرة</label>
-            <textarea name="bio" rows="2"></textarea>
+          <div class="field">
+            <label for="regAge">العمر</label>
+            <input id="regAge" name="age" type="number" min="18" max="75" value="25" required>
           </div>
+          <div class="field">
+            <label for="regMarital">الحالة الاجتماعية</label>
+            <select id="regMarital" name="maritalStatus">
+              <option value="أعزب / عزباء">أعزب / عزباء</option>
+              <option value="مطلق / مطلقة">مطلق / مطلقة</option>
+              <option value="أرمل / أرملة">أرمل / أرملة</option>
+            </select>
+          </div>
+        </div>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%;">إنشاء الحساب</button>
-        </form>
-      </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="regGov">المحافظة</label>
+            <select id="regGov" name="governorate" required>
+              <option value="">اختر المحافظة</option>
+              <% Object.keys(governorateCities || {}).forEach(gov => { %>
+                <option value="<%= gov %>"><%= gov %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="field">
+            <label for="regCity">المركز / الحي</label>
+            <select id="regCity" name="city" required>
+              <option value="">اختر المحافظة أولاً</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="regJob">المهنة</label>
+            <input id="regJob" name="job" type="text" placeholder="مهندس / طبيبة / ..." required>
+          </div>
+          <div class="field">
+            <label for="regEdu">المؤهل الدراسي</label>
+            <select id="regEdu" name="education">
+              <option value="جامعي">جامعي</option>
+              <option value="دراسات عليا">دراسات عليا</option>
+              <option value="فوق متوسط">فوق متوسط</option>
+              <option value="متوسط">متوسط</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="regIncome">مستوى الدخل</label>
+            <select id="regIncome" name="incomeTier">
+              <option value="متوسط">متوسط</option>
+              <option value="فوق المتوسط">فوق المتوسط</option>
+              <option value="مرتفع">مرتفع</option>
+              <option value="محدود">محدود</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="regLife">نمط الحياة</label>
+            <select id="regLife" name="lifestyle">
+              <option value="متوازن">متوازن</option>
+              <option value="هادئ وعائلي">هادئ وعائلي</option>
+              <option value="اجتماعي ونشط">اجتماعي ونشط</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="regAmb">مستوى الطموح</label>
+            <select id="regAmb" name="ambition">
+              <option value="متوسط">متوسط</option>
+              <option value="عالٍ">عالٍ</option>
+              <option value="هادئ ومستقر">هادئ ومستقر</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="regFam">الرؤية الأسرية</label>
+            <select id="regFam" name="family">
+              <option value="تقليدي">تقليدي</option>
+              <option value="متوازن">متوازن</option>
+              <option value="عصري محافظ">عصري محافظ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="regBio">نبذة شخصية وتطلعاتك للزواج</label>
+          <textarea id="regBio" name="bio" maxlength="600" placeholder="اكتب نبذة مختصرة ومحترمة عن نفسك وما تبحث عنه في شريك حياتك..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="regAvatarFile">صورة شخصية اختيارية (تُحمى وفق إعدادات الخصوصية)</label>
+          <input id="regAvatarFile" type="file" accept="image/png,image/jpeg,image/webp">
+          <small id="avatarHint">الحد الأقصى 2 ميجابايت — يمكنك إخفاء الصورة إلا للمتوافقين لاحقاً.</small>
+          <img id="avatarPreview" alt="" style="display:none;width:82px;height:82px;border-radius:14px;object-fit:cover;margin-top:6px;">
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit">إنشاء الحساب والانتقال للتوثيق</button>
+      </form>
     </div>
   </main>
 
-  <script src="/js/lang.js"></script>
+  <%- include('partials/widgets') %>
+
   <script>
-    const EGYPT_CITIES_MAP = {
-      'القاهرة': ['مدينة نصر', 'مصر الجديدة', 'المعادي', 'حلوان', 'شبرا', 'التجمع الخامس', 'الرحاب', 'الشروق', 'بدر', 'عين شمس', 'المطرية', 'السيدة زينب', 'باب الشعرية', 'الوايلي', 'المرج'],
-      'الجيزة': ['الدقي', 'المهندسين', 'العجوزة', 'الهرم', 'فيصل', 'الشيخ زايد', '6 أكتوبر', 'البدرشين', 'العياط', 'الصف', 'أطفيح', 'أوسيم', 'كرداسة', 'منشأة القناطر', 'الحوامدية'],
-      'الشرقية': ['الزقازيق', 'العاشر من رمضان', 'بلبيس', 'منيا القمح', 'أبو حماد', 'ههيا', 'الإبراهيمية', 'ديرب نجم', 'فاقوس', 'الحسينية', 'أبو كبير', 'كفر صقر', 'أولاد صقر', 'مشتول السوق', 'القنايات', 'صان الحجر'],
-      'الدقهلية': ['المنصورة', 'طلخا', 'ميت غمر', 'السنبلاوين', 'بلقاس', 'دكرنس', 'شربين', 'منية النصر', 'المطرية', 'الجمالية', 'بني عبيد', 'أجا', 'تمي الأمديد', 'نبروه', 'الكردي', 'ميت سلسيل'],
-      'الإسكندرية': ['المنتزه أول', 'المنتزه ثان', 'شرق الإسكندرية', 'وسط الإسكندرية', 'غرب الإسكندرية', 'الجمرك', 'العامرية أول', 'العامرية ثان', 'برج العرب'],
-      'الغربية': ['طنطا', 'المحلة الكبرى', 'كفر الزيات', 'زفتى', 'السنطة', 'قطور', 'بسيون', 'سمنود'],
-      'المنوفية': ['شبين الكوم', 'مدينة السادات', 'منوف', 'أشمون', 'الباجور', 'تلا', 'قويسنا', 'بركة السبع', 'الشهداء'],
-      'القليوبية': ['بنها', 'شبرا الخيمة', 'قليوب', 'الخانكة', 'كفر شكر', 'طوخ', 'قها', 'العبور', 'الخصوص'],
-      'البحيرة': ['دمنهور', 'كفر الدوار', 'رشيد', 'إدكو', 'أبو المطامير', 'الدلنجات', 'المحمودية', 'إيتاي البارود', 'حوش عيسى', 'شبراخيت', 'كوم حمادة', 'بدر', 'وادي النطرون', 'النوبارية الجديدة'],
-      'كفر الشيخ': ['كفر الشيخ', 'دسوق', 'فوه', 'مطوبس', 'قلين', 'سيدي سالم', 'الرياض', 'بيلا', 'الحامول', 'برج البرلس'],
-      'دمياط': ['دمياط', 'دمياط الجديدة', 'فارسكور', 'الزرقا', 'كفر سعد', 'رأس البر'],
-      'بورسعيد': ['حي الشرق', 'حي العرب', 'حي المناخ', 'حي الضواحي', 'حي الزهور', 'حي الجنوب', 'بورفؤاد'],
-      'الإسماعيلية': ['الإسماعيلية', 'فايد', 'القنطرة شرق', 'القنطرة غرب', 'التل الكبير', 'أبو صوير', 'نفيشة'],
-      'السويس': ['حي السويس', 'حي الأربعين', 'حي الجناين', 'حي عتاقة', 'حي فيصل'],
-      'الفيوم': ['الفيوم', 'الفيوم الجديدة', 'سنورس', 'إطسا', 'أبشواي', 'يوسف الصديق', 'طامية'],
-      'بني سويف': ['بني سويف', 'بني سويف الجديدة', 'الواسطى', 'ناصر', 'إهناسيا', 'ببا', 'سمسطا', 'الفشن'],
-      'المنيا': ['المنيا', 'المنيا الجديدة', 'ملوي', 'دير مواس', 'أبو قرقاص', 'سمالوط', 'مطاي', 'بني مزار', 'مغاغة', 'العدوة'],
-      'أسيوط': ['أسيوط', 'أسيوط الجديدة', 'ديروط', 'القوصية', 'أبنوب', 'منفلوط', 'الفتح', 'أبو تيج', 'الغنايم', 'ساحل سليم', 'البداري', 'صدفا'],
-      'سوهاج': ['سوهاج', 'سوهاج الجديدة', 'أخميم', 'البلينا', 'المراغة', 'المنشأة', 'دار السلام', 'جرجا', 'جهينة', 'ساقلتة', 'طما'],
-      'قنا': ['قنا', 'قنا الجديدة', 'نجع حمادي', 'دشنا', 'قوص', 'نقادة', 'أبو تشت', 'الوقف', 'فرشوط'],
-      'الأقصر': ['الأقصر', 'الأقصر الجديدة', 'طيبة الجديدة', 'إسنا', 'أرمنت', 'القرنة', 'الزينية', 'الطود'],
-      'أسوان': ['أسوان', 'أسوان الجديدة', 'كوم أمبو', 'إدفو', 'دراو', 'نصر النوبة', 'أبو سمبل السياحية'],
-      'البحر الأحمر': ['الغردقة', 'رأس غارب', 'سفاجا', 'القصير', 'مرسى علم', 'الشلاتين', 'حلايب'],
-      'مطروح': ['مرسى مطروح', 'العلمين', 'العلمين الجديدة', 'الضبعة', 'النجيلة', 'سيدي براني', 'السلوم', 'سيوة'],
-      'شمال سيناء': ['العريش', 'الشيخ زويد', 'رفح', 'بئر العبد', 'الحسنة', 'نخل'],
-      'جنوب سيناء': ['الطور', 'شرم الشيخ', 'دهب', 'نويبع', 'طابا', 'سانت كاترين', 'رأس سدر', 'أبو رديس', 'أبو زنيمة'],
-      'الوادي الجديد': ['الخارجة', 'الداخلة', 'الفرافرة', 'باريس', 'بلاط']
-    };
+    (function () {
+      const govMap = <%- JSON.stringify(governorateCities || {}).replace(/</g, '\\u003c') %>;
+      const loginForm = document.getElementById('loginForm');
+      const regForm = document.getElementById('registerForm');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const isReg = btn.dataset.tab === 'register';
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+          loginForm.style.display = isReg ? 'none' : 'grid';
+          regForm.style.display = isReg ? 'grid' : 'none';
+        });
+      });
 
-    function togglePass(inputId, btn) {
-      const el = document.getElementById(inputId);
-      if (!el) return;
-      if (el.type === 'password') {
-        el.type = 'text';
-        btn.textContent = '🙈';
-      } else {
-        el.type = 'password';
-        btn.textContent = '👁️';
-      }
-    }
-
-    (function initGovCitySelects() {
-      const govSelect = document.getElementById('regGovernorate');
-      const citySelect = document.getElementById('regCity');
-      if (!govSelect || !citySelect) return;
-
-      function updateCities() {
-        const gov = govSelect.value;
-        citySelect.innerHTML = '';
-        if (!gov || !EGYPT_CITIES_MAP[gov]) {
-          citySelect.innerHTML = '<option value="">اختر المحافظة أولاً</option>';
+      const govSel = document.getElementById('regGov');
+      const citySel = document.getElementById('regCity');
+      function fillCities() {
+        const list = govMap[govSel.value] || [];
+        citySel.innerHTML = '';
+        if (!list.length) {
+          citySel.innerHTML = '<option value="">اختر المحافظة أولاً</option>';
           return;
         }
-        citySelect.innerHTML = '<option value="">اختر المدينة / المركز</option>';
-        EGYPT_CITIES_MAP[gov].forEach(c => {
+        list.forEach(c => {
           const opt = document.createElement('option');
-          opt.value = c;
-          opt.textContent = c;
-          citySelect.appendChild(opt);
+          opt.value = c; opt.textContent = c;
+          citySel.appendChild(opt);
         });
       }
+      govSel.addEventListener('change', fillCities);
 
-      govSelect.addEventListener('change', updateCities);
-      updateCities();
+      const fileInput = document.getElementById('regAvatarFile');
+      const hidden = document.getElementById('regAvatarBase64');
+      const preview = document.getElementById('avatarPreview');
+      const hint = document.getElementById('avatarHint');
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) { hidden.value = ''; preview.style.display = 'none'; return; }
+        if (file.size > 2.2 * 1024 * 1024) {
+          hint.textContent = 'الصورة أكبر من 2 ميجابايت، يرجى اختيار صورة أصغر.';
+          fileInput.value = ''; return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          hidden.value = reader.result;
+          preview.src = reader.result;
+          preview.style.display = 'block';
+          hint.textContent = 'تم تجهيز الصورة بنجاح.';
+        };
+        reader.readAsDataURL(file);
+      });
     })();
   </script>
 </body>

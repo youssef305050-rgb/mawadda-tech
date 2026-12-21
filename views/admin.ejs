@@ -1,532 +1,518 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>لوحة تحكم الإدارة — منصة مودة</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة تحكم الإدارة — مودة تك</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    :root {
-      --mw-emerald: #166534;
-      --mw-emerald-light: #15803d;
-      --mw-gold: #b45309;
-      --mw-card-bg: rgba(255, 255, 255, 0.9);
-      --mw-text-main: #0f172a;
-      --mw-text-muted: #475569;
-    }
-    body {
-      color: var(--mw-text-main) !important;
-    }
-    .mw-topbar {
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(22, 101, 52, 0.15);
-      padding: 12px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 1000;
-    }
-    .mw-brand-logo {
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--mw-emerald);
-      text-decoration: none;
-    }
-    .mw-brand-logo span {
-      color: var(--mw-gold);
-    }
-    .mw-nav-group {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .mw-pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 16px;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 0.9rem;
-      text-decoration: none;
-      border: 1.5px solid rgba(22, 101, 52, 0.25);
-      background: #ffffff;
-      color: var(--mw-emerald);
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .mw-pill-btn:hover {
-      background: #f0fdf4;
-    }
-    .mw-pill-btn.primary {
-      background: linear-gradient(135deg, var(--mw-emerald), var(--mw-emerald-light));
-      color: #ffffff;
-      border-color: transparent;
-    }
-    .mw-pill-btn.danger {
-      background: #fef2f2;
-      color: #b91c1c;
-      border-color: #fecaca;
-    }
-    .mw-admin-wrap {
-      max-width: 1160px;
-      margin: 28px auto;
-      padding: 0 18px 60px;
-    }
-    .mw-glass-panel {
-      background: var(--mw-card-bg);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(22, 101, 52, 0.16);
-      border-radius: 20px;
-      padding: 24px;
-      margin-bottom: 22px;
-      box-shadow: 0 12px 32px rgba(20, 83, 45, 0.08);
-      color: var(--mw-text-main);
-    }
-    .mw-panel-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.25);
-      padding-bottom: 12px;
-      margin-bottom: 16px;
-    }
-    .mw-panel-header h3 {
-      margin: 0;
-      font-size: 1.18rem;
-      color: var(--mw-emerald);
-    }
-    .mw-stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 14px;
-      margin-bottom: 22px;
-    }
-    .mw-stat-card {
-      background: var(--mw-card-bg);
-      border: 1px solid rgba(180, 83, 9, 0.2);
-      border-radius: 16px;
-      padding: 18px;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
-    }
-    .mw-stat-card .label {
-      font-size: 0.88rem;
-      color: var(--mw-text-muted);
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
-    .mw-stat-card .value {
-      font-size: 1.65rem;
-      font-weight: 800;
-      color: var(--mw-emerald);
-    }
-    .mw-item-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 12px;
-    }
-    .mw-badge {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      background: #dcfce7;
-      color: #166534;
-    }
-    .mw-badge.warn {
-      background: #fef3c7;
-      color: #92400e;
-    }
-    .mw-badge.danger {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-    .mw-table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: right;
-    }
-    .mw-table th {
-      background: #f1f5f9;
-      color: #334155;
-      padding: 12px;
-      font-size: 0.9rem;
-      border-bottom: 2px solid #cbd5e1;
-    }
-    .mw-table td {
-      padding: 12px;
-      border-bottom: 1px solid #e2e8f0;
-      font-size: 0.92rem;
-    }
-    .mw-error-box {
-      background: #fef2f2;
-      border: 2px solid #dc2626;
-      color: #7f1d1d;
-      padding: 14px 16px;
-      border-radius: 12px;
-      font-size: 1rem;
-      font-weight: 700;
-      margin-bottom: 16px;
-    }
-    .mw-input {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1.5px solid #cbd5e1;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 1rem;
-      box-sizing: border-box;
-    }
+    .admin-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px; }
+    .admin-tab { padding:8px 13px; border-radius:10px; background:#fff; border:1px solid var(--border); color:var(--text); font-weight:700; font-size:.86rem; text-decoration:none !important; }
+    .admin-tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .kpi { background:#fff; border:1px solid var(--border); border-radius:14px; padding:14px 16px; }
+    .kpi strong { display:block; font-size:1.55rem; color:var(--primary); line-height:1.2; }
+    .kpi span { font-size:.82rem; color:var(--muted); }
+    .action-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   </style>
 </head>
 <body>
-  <header class="mw-topbar">
-    <a href="/" class="mw-brand-logo">مودة <span>تك</span></a>
-    <div class="mw-nav-group" id="mw-lang-slot">
-      <a href="/" class="mw-pill-btn">الصفحة الرئيسية</a>
-      <% if (authenticated) { %>
-        <a href="/admin/logout" class="mw-pill-btn danger">خروج من الإدارة</a>
-      <% } %>
-    </div>
-  </header>
+  <%- include('partials/navbar') %>
 
-  <% if (!authenticated) { %>
-    <main style="max-width: 440px; margin: 64px auto; padding: 0 16px;">
-      <div class="mw-glass-panel">
-        <h2 style="margin-top: 0; color: var(--mw-emerald); text-align: center;">دخول لوحة الإدارة</h2>
-        <p style="text-align: center; color: var(--mw-text-muted); margin-bottom: 20px;">يرجى إدخال كلمة سر الإدارة للمتابعة</p>
-
-        <% if (errorMsg) { %>
-          <div class="mw-error-box" role="alert">⚠️ <%= errorMsg %></div>
-        <% } %>
-
-        <form action="/admin/login" method="POST">
-          <div style="margin-bottom: 16px;">
-            <label style="display: block; font-weight: 700; margin-bottom: 6px;">كلمة سر الإدارة</label>
-            <div style="position: relative; display: flex; align-items: center;">
-              <input type="password" name="adminPassword" id="adminSecretInput" class="mw-input" required style="padding-left: 44px;">
-              <button type="button" id="toggleAdminEye" onclick="toggleAdminPassword()" aria-label="إظهار أو إخفاء كلمة السر"
-                style="position: absolute; left: 12px; background: transparent; border: none; cursor: pointer; font-size: 1.15rem;">👁️</button>
+  <main class="container">
+    <% if (!authenticated) { %>
+      <div class="narrow" style="max-width:460px;padding-top:34px;">
+        <div class="card">
+          <h1 style="margin:0 0 6px;color:var(--primary);font-size:1.4rem;">دخول لوحة الإدارة</h1>
+          <p class="muted" style="margin:0 0 14px;">أدخل كلمة المرور المضبوطة في متغير <code>ADMIN_PASSWORD</code> داخل ملف <code>.env</code>.</p>
+          <% if (!adminConfigured) { %><div class="alert alert-err">لم يتم ضبط ADMIN_PASSWORD داخل ملف .env بعد.</div><% } %>
+          <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
+          <% if (msg) { %><div class="alert alert-ok"><%= msg %></div><% } %>
+          <form method="POST" action="/admin/login" style="display:grid;gap:12px;">
+            <div class="field">
+              <label for="adminPass">كلمة مرور الإدارة</label>
+              <input id="adminPass" name="password" type="password" placeholder="••••••••" required>
             </div>
-          </div>
-          <button type="submit" class="mw-pill-btn primary" style="width: 100%; justify-content: center; padding: 12px; font-size: 1rem;">دخول الإدارة</button>
-        </form>
+            <button class="btn btn-primary btn-block" type="submit">تسجيل الدخول</button>
+          </form>
+        </div>
       </div>
-    </main>
-  <% } else { %>
-    <main class="mw-admin-wrap">
-      <div class="mw-glass-panel" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+    <% } else { %>
+      <div class="section-head">
         <div>
-          <h1 style="margin: 0 0 4px; font-size: 1.5rem; color: var(--mw-emerald);">لوحة تحكم منصة مودة</h1>
-          <span style="color: var(--mw-text-muted); font-weight: 600;">محفظة التحويل المعتمدة: <strong style="color: var(--mw-gold);"><%= walletNumber %></strong></span>
+          <h1>لوحة تحكم الإدارة والتقارير</h1>
+          <p class="muted" style="margin:2px 0 0;">إدارة التوثيق، الاشتراكات، الرقابة الآلية، الحجوزات، والتحليلات البحثية.</p>
         </div>
-        <span class="mw-badge">وضع الإشراف الكامل نشط</span>
-      </div>
-
-      <div class="mw-stats-grid">
-        <div class="mw-stat-card">
-          <div class="label">إجمالي الأعضاء</div>
-          <div class="value"><%= stats.totalUsers %></div>
-        </div>
-        <div class="mw-stat-card">
-          <div class="label">مسجلون جدد</div>
-          <div class="value"><%= stats.realCount %></div>
-        </div>
-        <div class="mw-stat-card">
-          <div class="label">أعضاء VIP</div>
-          <div class="value" style="color: var(--mw-gold);"><%= stats.vipCount %></div>
-        </div>
-        <div class="mw-stat-card">
-          <div class="label">طلبات VIP معلقة</div>
-          <div class="value"><%= stats.pendingVipCount %></div>
-        </div>
-        <div class="mw-stat-card">
-          <div class="label">مجموعات الشات</div>
-          <div class="value"><%= chatGroups ? chatGroups.length : 0 %></div>
-        </div>
-        <div class="mw-stat-card">
-          <div class="label">بلاغات مفتوحة</div>
-          <div class="value" style="color: #b91c1c;"><%= stats.openReportsCount %></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a class="btn btn-outline btn-sm" href="/admin/export/analytics.csv">تصدير التحليلات CSV</a>
+          <a class="btn btn-outline btn-sm" href="/admin/export/users.csv">تصدير بيانات البحث CSV</a>
+          <form method="POST" action="/admin/logout" style="margin:0;">
+            <button class="btn btn-danger btn-sm" type="submit">خروج الإدارة</button>
+          </form>
         </div>
       </div>
 
-      <div class="mw-glass-panel">
-        <div class="mw-panel-header">
-          <h3>طلبات ترقية VIP (<%= vipRequests.length %>)</h3>
-        </div>
-        <% if (!vipRequests || vipRequests.length === 0) { %>
-          <p style="color: var(--mw-text-muted); margin: 0;">لا توجد طلبات VIP حالياً.</p>
-        <% } else { %>
-          <% vipRequests.forEach(reqItem => { %>
-            <div class="mw-item-box">
-              <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                <div>
-                  <strong><%= reqItem.userName %></strong> (<%= reqItem.memberCode %>) —
-                  رقم المرسل: <strong><%= reqItem.senderPhone %></strong> —
-                  المبلغ: <strong><%= reqItem.amount %> ج.م</strong>
-                </div>
-                <span class="mw-badge <%= reqItem.status === 'pending' ? 'warn' : (reqItem.status === 'rejected' ? 'danger' : '') %>"><%= reqItem.status %></span>
-              </div>
-              <small style="color: var(--mw-text-muted);"><%= reqItem.createdAt %></small>
+      <% if (msg) { %><div class="alert alert-ok"><%= msg %></div><% } %>
+      <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
 
-              <% if (reqItem.receiptImage) { %>
-                <img src="<%= reqItem.receiptImage %>" alt="صورة إيصال التحويل" style="max-width: 240px; max-height: 240px; display: block; margin: 12px 0; border-radius: 10px; border: 1px solid #cbd5e1;">
-              <% } else { %>
-                <div style="margin: 8px 0; color: var(--mw-text-muted);"><small>تم مسح صورة التحويل.</small></div>
-              <% } %>
+      <nav class="admin-tabs">
+        <a class="admin-tab <%= activeTab === 'overview' ? 'active' : '' %>" href="/admin?tab=overview">نظرة عامة</a>
+        <a class="admin-tab <%= activeTab === 'kyc' ? 'active' : '' %>" href="/admin?tab=kyc">التوثيق (<%= analytics.pendingKycCount %>)</a>
+        <a class="admin-tab <%= activeTab === 'vip' ? 'active' : '' %>" href="/admin?tab=vip">VIP (<%= analytics.pendingVipCount %>)</a>
+        <a class="admin-tab <%= activeTab === 'moderation' ? 'active' : '' %>" href="/admin?tab=moderation">الرقابة الآلية (<%= analytics.openFlagsCount %>)</a>
+        <a class="admin-tab <%= activeTab === 'reports' ? 'active' : '' %>" href="/admin?tab=reports">البلاغات (<%= analytics.openReportsCount %>)</a>
+        <a class="admin-tab <%= activeTab === 'users' ? 'active' : '' %>" href="/admin?tab=users">الأعضاء (<%= analytics.totalUsers %>)</a>
+        <a class="admin-tab <%= activeTab === 'groups' ? 'active' : '' %>" href="/admin?tab=groups">المجموعات (<%= analytics.pendingGroupsCount %>)</a>
+        <a class="admin-tab <%= activeTab === 'bookings' ? 'active' : '' %>" href="/admin?tab=bookings">الحجوزات (<%= analytics.pendingCounselingCount + analytics.pendingServiceCount %>)</a>
+        <a class="admin-tab <%= activeTab === 'providers' ? 'active' : '' %>" href="/admin?tab=providers">السوق والمأذونون</a>
+        <a class="admin-tab <%= activeTab === 'logs' ? 'active' : '' %>" href="/admin?tab=logs">سجل العمليات</a>
+      </nav>
 
-              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
-                <form action="/admin/vip-request" method="POST" style="display: inline;">
-                  <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                  <input type="hidden" name="requestId" value="<%= reqItem.id %>">
-                  <input type="hidden" name="decision" value="approve">
-                  <button type="submit" class="mw-pill-btn primary">قبول وتفعيل VIP</button>
-                </form>
+      <!-- نظرة عامة + رسوم بيانية -->
+      <% if (activeTab === 'overview') { %>
+        <section class="grid-4" style="margin-bottom:18px;">
+          <div class="kpi"><strong><%= analytics.totalUsers %></strong><span>إجمالي الأعضاء (<%= analytics.realUsers %> حقيقي)</span></div>
+          <div class="kpi"><strong><%= analytics.verifiedCount %></strong><span>موثّقون رسمياً</span></div>
+          <div class="kpi"><strong><%= analytics.vipCount %></strong><span>مشتركو VIP</span></div>
+          <div class="kpi"><strong><%= analytics.avgMatchScore %>%</strong><span>متوسط التوافق (عينة)</span></div>
+          <div class="kpi"><strong><%= analytics.totalConversations %></strong><span>محادثات نشطة</span></div>
+          <div class="kpi"><strong><%= analytics.totalDirectMessages %></strong><span>رسائل مشفّرة</span></div>
+          <div class="kpi"><strong><%= analytics.pendingKycCount + analytics.pendingVipCount %></strong><span>طلبات معلقة (KYC + VIP)</span></div>
+          <div class="kpi"><strong><%= analytics.openFlagsCount + analytics.openReportsCount %></strong><span>تنبيهات وبلاغات مفتوحة</span></div>
+        </section>
 
-                <form action="/admin/vip-request" method="POST" style="display: inline;">
-                  <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                  <input type="hidden" name="requestId" value="<%= reqItem.id %>">
-                  <input type="hidden" name="decision" value="reject">
-                  <button type="submit" class="mw-pill-btn">رفض الطلب</button>
-                </form>
+        <section class="grid-2">
+          <div class="card">
+            <h3 style="margin:0 0 10px;">أعلى المحافظات عدداً</h3>
+            <canvas id="govChart" height="220"></canvas>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 10px;">توزيع الفئات العمرية</h3>
+            <canvas id="ageChart" height="220"></canvas>
+          </div>
+        </section>
 
-                <% if (reqItem.receiptImage) { %>
-                  <form action="/admin/vip-request" method="POST" style="display: inline;" onsubmit="return confirm('مسح صورة التحويل نهائياً؟');">
-                    <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                    <input type="hidden" name="requestId" value="<%= reqItem.id %>">
-                    <input type="hidden" name="decision" value="deleteImage">
-                    <button type="submit" class="mw-pill-btn">مسح صورة التحويل</button>
-                  </form>
-                <% } %>
+        <section class="grid-2" style="margin-top:16px;">
+          <div class="card">
+            <h3 style="margin:0 0 10px;">توزيع الأعضاء حسب المؤهل الدراسي</h3>
+            <canvas id="eduChart" height="220"></canvas>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 10px;">توزيع المستويات الاقتصادية (الدخل)</h3>
+            <canvas id="incomeChart" height="220"></canvas>
+          </div>
+        </section>
 
-                <form action="/admin/vip-request" method="POST" style="display: inline;" onsubmit="return confirm('حذف هذا الطلب بالكامل؟');">
-                  <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                  <input type="hidden" name="requestId" value="<%= reqItem.id %>">
-                  <input type="hidden" name="decision" value="deleteRequest">
-                  <button type="submit" class="mw-pill-btn danger">حذف الطلب</button>
-                </form>
-              </div>
-            </div>
-          <% }) %>
-        <% } %>
-      </div>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+          (function () {
+            if (typeof Chart === 'undefined') return;
+            const analytics = <%- JSON.stringify(analytics).replace(/</g, '\\u003c') %>;
+            new Chart(document.getElementById('govChart'), {
+              type: 'bar',
+              data: {
+                labels: analytics.topGovernorates.map(g => g.name),
+                datasets: [{ label: 'الأعضاء', data: analytics.topGovernorates.map(g => g.count), backgroundColor: '#2d6a56', borderRadius: 6 }]
+              },
+              options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+            new Chart(document.getElementById('ageChart'), {
+              type: 'doughnut',
+              data: {
+                labels: Object.keys(analytics.ageBrackets),
+                datasets: [{ data: Object.values(analytics.ageBrackets), backgroundColor: ['#1f4d3f', '#2d6a56', '#c59b5f', '#7a9e91'] }]
+              }
+            });
 
-      <div class="mw-glass-panel">
-        <div class="mw-panel-header">
-          <h3>الإشراف على مجموعات الشات (<%= chatGroups ? chatGroups.length : 0 %>)</h3>
-        </div>
-        <% if (!chatGroups || chatGroups.length === 0) { %>
-          <p style="color: var(--mw-text-muted); margin: 0;">لا توجد مجموعات حالياً.</p>
-        <% } else { %>
-          <% chatGroups.forEach(g => { %>
-            <div class="mw-item-box">
-              <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                <div>
-                  <strong><%= g.title %></strong> — المنشئ: <%= g.creatorName %> (<%= g.creatorCode %>)
-                </div>
-                <span class="mw-badge <%= g.status === 'suspended' ? 'danger' : '' %>"><%= g.status === 'approved' ? 'نشطة' : (g.status === 'suspended' ? 'موقوفة' : g.status) %></span>
-              </div>
-              <p style="margin: 6px 0; color: var(--mw-text-muted);"><%= g.topic %></p>
+            const usersData = <%- JSON.stringify(usersList || []).replace(/</g, '\\u003c') %>;
+            const eduCounts = {};
+            const incomeCounts = {};
+            usersData.forEach(u => {
+              const e = u.education || 'غير محدد';
+              const inc = u.income || 'غير محدد';
+              eduCounts[e] = (eduCounts[e] || 0) + 1;
+              incomeCounts[inc] = (incomeCounts[inc] || 0) + 1;
+            });
 
-              <% if (g.messages && g.messages.length > 0) { %>
-                <div style="margin: 10px 0; padding: 12px; border-radius: 10px; background: #ffffff; border: 1px solid #e2e8f0;">
-                  <% g.messages.forEach(m => { %>
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f1f5f9;">
-                      <div><strong><%= m.senderName %>:</strong> <%= m.text %> <small style="color: var(--mw-text-muted);">(<%= m.time %>)</small></div>
-                      <form action="/admin/group-action" method="POST" style="display: inline;">
-                        <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                        <input type="hidden" name="groupId" value="<%= g.id %>">
-                        <input type="hidden" name="messageId" value="<%= m.id %>">
-                        <input type="hidden" name="decision" value="deleteMessage">
-                        <button type="submit" class="mw-pill-btn danger" style="padding: 4px 10px; font-size: 0.8rem;">حذف الرسالة</button>
-                      </form>
-                    </div>
+            new Chart(document.getElementById('eduChart'), {
+              type: 'bar',
+              data: {
+                labels: Object.keys(eduCounts),
+                datasets: [{ label: 'الأعضاء', data: Object.values(eduCounts), backgroundColor: '#c59b5f', borderRadius: 6 }]
+              },
+              options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+
+            new Chart(document.getElementById('incomeChart'), {
+              type: 'pie',
+              data: {
+                labels: Object.keys(incomeCounts),
+                datasets: [{ data: Object.values(incomeCounts), backgroundColor: ['#1f4d3f', '#2d6a56', '#c59b5f', '#7a9e91', '#d8b98a'] }]
+              }
+            });
+          })();
+        </script>
+      <% } %>
+
+      <!-- طلبات التوثيق KYC -->
+      <% if (activeTab === 'kyc') { %>
+        <section class="card">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">طلبات توثيق الهوية (<%= kycRequests.length %>)</h2>
+          <% if (!kycRequests.length) { %><p class="muted">لا توجد طلبات توثيق.</p><% } else { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>العضو</th><th>الرقم القومي</th><th>البيانات المستخرجة</th><th>المستندات</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody>
+                  <% kycRequests.forEach(k => { %>
+                    <tr>
+                      <td><strong><%= k.userName %></strong><div class="muted"><%= k.memberCode %></div></td>
+                      <td>****<%= k.nationalIdLast4 %></td>
+                      <td><%= k.extractedBirthDate %> (<%= k.extractedAge %> سنة) • <%= k.extractedGov %></td>
+                      <td class="action-row">
+                        <a class="btn btn-outline btn-sm" target="_blank" href="/private/kyc/<%= k.idFrontFile %>">وجه</a>
+                        <a class="btn btn-outline btn-sm" target="_blank" href="/private/kyc/<%= k.idBackFile %>">ظهر</a>
+                        <% if (k.medicalFile) { %><a class="btn btn-outline btn-sm" target="_blank" href="/private/kyc/<%= k.medicalFile %>">طبي</a><% } %>
+                        <% if (k.criminalFile) { %><a class="btn btn-outline btn-sm" target="_blank" href="/private/kyc/<%= k.criminalFile %>">فيش</a><% } %>
+                      </td>
+                      <td><span class="badge <%= k.status === 'approved' ? 'badge-ok' : k.status === 'rejected' ? 'badge-danger' : 'badge-warn' %>"><%= statusLabels[k.status] || k.status %></span></td>
+                      <td>
+                        <form method="POST" action="/admin/kyc/<%= k.id %>/action" class="action-row">
+                          <input name="adminNotes" type="text" placeholder="ملاحظة..." value="<%= k.adminNotes || '' %>" style="width:120px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;">
+                          <button class="btn btn-primary btn-sm" name="action" value="approve" type="submit">اعتماد</button>
+                          <button class="btn btn-danger btn-sm" name="action" value="reject" type="submit">رفض</button>
+                        </form>
+                      </td>
+                    </tr>
                   <% }) %>
-                </div>
-              <% } %>
-
-              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
-                <% if (g.status !== 'approved') { %>
-                  <form action="/admin/group-action" method="POST" style="display: inline;">
-                    <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                    <input type="hidden" name="groupId" value="<%= g.id %>">
-                    <input type="hidden" name="decision" value="approve">
-                    <button type="submit" class="mw-pill-btn primary">تفعيل المجموعة</button>
-                  </form>
-                <% } %>
-                <form action="/admin/group-action" method="POST" style="display: inline;">
-                  <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                  <input type="hidden" name="groupId" value="<%= g.id %>">
-                  <input type="hidden" name="decision" value="suspend">
-                  <button type="submit" class="mw-pill-btn">إيقاف المجموعة</button>
-                </form>
-                <form action="/admin/group-action" method="POST" style="display: inline;" onsubmit="return confirm('حذف المجموعة بالكامل؟');">
-                  <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                  <input type="hidden" name="groupId" value="<%= g.id %>">
-                  <input type="hidden" name="decision" value="delete">
-                  <button type="submit" class="mw-pill-btn danger">حذف المجموعة</button>
-                </form>
-              </div>
+                </tbody>
+              </table>
             </div>
-          <% }) %>
-        <% } %>
-      </div>
+          <% } %>
+        </section>
+      <% } %>
 
-      <div class="mw-glass-panel">
-        <div class="mw-panel-header">
-          <h3>الأعضاء المسجلون حديثاً (<%= recentRegisteredUsers.length %>)</h3>
-        </div>
-        <% if (!recentRegisteredUsers || recentRegisteredUsers.length === 0) { %>
-          <p style="color: var(--mw-text-muted); margin: 0;">لا يوجد أعضاء مسجلون جدد حتى الآن.</p>
-        <% } else { %>
-          <div style="overflow-x: auto;">
-            <table class="mw-table">
-              <thead>
-                <tr>
-                  <th>الكود</th>
-                  <th>الاسم</th>
-                  <th>المحافظة والمدينة</th>
-                  <th>تاريخ التسجيل</th>
-                  <th>الحالة</th>
-                </tr>
-              </thead>
+      <!-- طلبات VIP -->
+      <% if (activeTab === 'vip') { %>
+        <section class="card">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">طلبات اشتراك VIP (<%= vipRequests.length %>)</h2>
+          <% if (!vipRequests.length) { %><p class="muted">لا توجد طلبات VIP.</p><% } else { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>العضو</th><th>الباقة / المبلغ</th><th>رقم المحوّل</th><th>تقييم AI</th><th>الإيصال</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody>
+                  <% vipRequests.forEach(v => { %>
+                    <tr>
+                      <td><strong><%= v.userName %></strong><div class="muted"><%= v.memberCode %></div></td>
+                      <td><%= v.planLabel %> — <%= v.amount %> ج.م</td>
+                      <td><%= v.senderPhone %></td>
+                      <td style="white-space:normal;max-width:220px;font-size:.82rem;">
+                        <strong><%= statusLabels[v.aiCheckStatus] || v.aiCheckStatus %></strong>
+                        <div class="muted"><%= v.aiNote %></div>
+                      </td>
+                      <td><a class="btn btn-outline btn-sm" target="_blank" href="/private/receipts/<%= v.receiptFile %>">عرض</a></td>
+                      <td><span class="badge <%= v.status === 'approved' ? 'badge-ok' : v.status === 'rejected' ? 'badge-danger' : 'badge-warn' %>"><%= statusLabels[v.status] || v.status %></span></td>
+                      <td>
+                        <form method="POST" action="/admin/vip/<%= v.id %>/action" class="action-row">
+                          <button class="btn btn-primary btn-sm" name="action" value="approve" type="submit">تفعيل</button>
+                          <button class="btn btn-danger btn-sm" name="action" value="reject" type="submit">رفض</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
+
+      <!-- الرقابة الآلية -->
+      <% if (activeTab === 'moderation') { %>
+        <section class="card">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">تنبيهات الرقابة الآلية (<%= moderationFlags.length %>)</h2>
+          <% if (!moderationFlags.length) { %><p class="muted">لا توجد تنبيهات رقابية.</p><% } else { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>المرسل</th><th>النوع</th><th>القاعدة</th><th>نص الرسالة</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody>
+                  <% moderationFlags.forEach(f => { %>
+                    <tr>
+                      <td><strong><%= f.senderName %></strong></td>
+                      <td><%= f.sourceType === 'direct_message' ? 'خاصة' : 'مجموعة' %></td>
+                      <td><%= f.matchedRule %></td>
+                      <td style="white-space:normal;max-width:240px;"><%= f.previewText %></td>
+                      <td><span class="badge <%= f.status === 'open' ? 'badge-danger' : 'badge-ok' %>"><%= statusLabels[f.status] || f.status %></span></td>
+                      <td>
+                        <form method="POST" action="/admin/flag/<%= f.id %>/action" class="action-row">
+                          <button class="btn btn-danger btn-sm" name="action" value="delete_msg" type="submit">حذف الرسالة</button>
+                          <button class="btn btn-outline btn-sm" name="action" value="warn" type="submit">تنبيه</button>
+                          <button class="btn btn-danger btn-sm" name="action" value="ban_sender" type="submit">حظر المرسل</button>
+                          <button class="btn btn-outline btn-sm" name="action" value="dismiss" type="submit">إغلاق</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
+
+      <!-- البلاغات -->
+      <% if (activeTab === 'reports') { %>
+        <section class="card">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">بلاغات الأعضاء (<%= reports.length %>)</h2>
+          <% if (!reports.length) { %><p class="muted">لا توجد بلاغات.</p><% } else { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>المُبلِّغ</th><th>المُبلَّغ عنه</th><th>السبب</th><th>التفاصيل</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody>
+                  <% reports.forEach(r => { %>
+                    <tr>
+                      <td><%= r.reporterName %></td>
+                      <td><strong><%= r.targetName %></strong></td>
+                      <td><%= r.reason %></td>
+                      <td style="white-space:normal;max-width:220px;"><%= r.details || '—' %></td>
+                      <td><span class="badge <%= r.status === 'open' ? 'badge-danger' : 'badge-ok' %>"><%= statusLabels[r.status] || r.status %></span></td>
+                      <td>
+                        <form method="POST" action="/admin/report/<%= r.id %>/action" class="action-row">
+                          <button class="btn btn-primary btn-sm" name="action" value="resolve" type="submit">تمت المعالجة</button>
+                          <button class="btn btn-danger btn-sm" name="action" value="ban_target" type="submit">حظر العضو</button>
+                          <button class="btn btn-outline btn-sm" name="action" value="dismiss" type="submit">إغلاق</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
+
+      <!-- الأعضاء -->
+      <% if (activeTab === 'users') { %>
+        <section class="card">
+          <div class="section-head" style="margin-bottom:12px;">
+            <h2 style="margin:0;font-size:1.12rem;">إدارة الأعضاء</h2>
+            <form method="GET" action="/admin" style="display:flex;gap:8px;">
+              <input type="hidden" name="tab" value="users">
+              <input name="userQ" type="text" value="<%= userSearch %>" placeholder="بحث بالاسم/الكود/الهاتف" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;">
+              <button class="btn btn-primary btn-sm" type="submit">بحث</button>
+            </form>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>العضو</th><th>الكود</th><th>المدينة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
               <tbody>
-                <% recentRegisteredUsers.forEach(u => { %>
+                <% usersList.forEach(u => { %>
                   <tr>
-                    <td><strong><%= u.memberCode %></strong></td>
-                    <td><%= u.name %> (<%= u.gender %> - <%= u.age %>)</td>
+                    <td><a href="/profile/<%= u.id %>" target="_blank"><strong><%= u.name %></strong></a><div class="muted"><%= u.gender %> • <%= u.age %> سنة</div></td>
+                    <td><%= u.memberCode %></td>
                     <td><%= u.city %></td>
-                    <td><%= u.registeredAt || '—' %></td>
+                    <td class="badges">
+                      <% if (u.verified) { %><span class="badge badge-ok">موثّق</span><% } %>
+                      <% if (u.isVip) { %><span class="badge badge-gold">VIP</span><% } %>
+                      <% if (u.isBanned) { %><span class="badge badge-danger">محظور</span><% } %>
+                    </td>
                     <td>
-                      <span class="mw-badge <%= u.isVip ? 'warn' : '' %>"><%= u.isVip ? 'VIP' : 'عادي' %></span>
-                      <% if (u.isBanned) { %><span class="mw-badge danger">موقوف</span><% } %>
+                      <form method="POST" action="/admin/user/<%= u.id %>/action" class="action-row">
+                        <button class="btn btn-outline btn-sm" name="action" value="<%= u.verified ? 'unverify' : 'verify' %>" type="submit"><%= u.verified ? 'إلغاء توثيق' : 'توثيق' %></button>
+                        <button class="btn btn-outline btn-sm" name="action" value="toggle_vip" type="submit">VIP</button>
+                        <button class="btn btn-danger btn-sm" name="action" value="<%= u.isBanned ? 'unban' : 'ban' %>" type="submit"><%= u.isBanned ? 'فك حظر' : 'حظر' %></button>
+                      </form>
                     </td>
                   </tr>
                 <% }) %>
               </tbody>
             </table>
           </div>
-        <% } %>
-      </div>
+        </section>
+      <% } %>
 
-      <div class="mw-glass-panel">
-        <div class="mw-panel-header">
-          <h3>بلاغات الأعضاء (<%= userReports ? userReports.length : 0 %>)</h3>
-        </div>
-        <% if (!userReports || userReports.length === 0) { %>
-          <p style="color: var(--mw-text-muted); margin: 0;">لا توجد بلاغات مسجلة.</p>
-        <% } else { %>
-          <% userReports.forEach(rep => { %>
-            <div class="mw-item-box">
-              <div>
-                <strong>المُبلِّغ:</strong> <%= rep.reporterName %> (<%= rep.reporterCode %>) —
-                <strong>المُبلَّغ عنه:</strong> <%= rep.targetName %> (<%= rep.targetCode %>) —
-                <span class="mw-badge <%= rep.status === 'open' ? 'danger' : '' %>"><%= rep.status %></span>
-              </div>
-              <div style="margin: 8px 0;"><strong>السبب:</strong> <%= rep.reason %></div>
-              <small style="color: var(--mw-text-muted);"><%= rep.createdAt %></small>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
-                <form action="/admin/report-action" method="POST" style="display: inline;">
-                  <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                  <input type="hidden" name="reportId" value="<%= rep.id %>">
-                  <input type="hidden" name="decision" value="banTarget">
-                  <button type="submit" class="mw-pill-btn primary">إيقاف العضو</button>
-                </form>
-                <form action="/admin/report-action" method="POST" style="display: inline;">
-                  <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                  <input type="hidden" name="reportId" value="<%= rep.id %>">
-                  <input type="hidden" name="decision" value="resolve">
-                  <button type="submit" class="mw-pill-btn">إغلاق البلاغ</button>
-                </form>
-                <form action="/admin/report-action" method="POST" style="display: inline;">
-                  <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                  <input type="hidden" name="reportId" value="<%= rep.id %>">
-                  <input type="hidden" name="decision" value="delete">
-                  <button type="submit" class="mw-pill-btn danger">حذف البلاغ</button>
-                </form>
-              </div>
+      <!-- المجموعات -->
+      <% if (activeTab === 'groups') { %>
+        <section class="card">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">مجموعات النقاش (<%= chatGroups.length %>)</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>المجموعة</th><th>المنشئ</th><th>الرسائل</th><th>الحالة</th><th>إجراء</th></tr></thead>
+              <tbody>
+                <% chatGroups.forEach(g => { %>
+                  <tr>
+                    <td><strong><%= g.name %></strong><div class="muted"><%= g.description %></div></td>
+                    <td><%= g.createdByName || 'الإدارة' %></td>
+                    <td><%= (g.messages || []).length %></td>
+                    <td><span class="badge <%= g.status === 'approved' ? 'badge-ok' : g.status === 'rejected' ? 'badge-danger' : 'badge-warn' %>"><%= statusLabels[g.status] || g.status %></span></td>
+                    <td>
+                      <form method="POST" action="/admin/group/<%= g.id %>/action" class="action-row">
+                        <button class="btn btn-primary btn-sm" name="action" value="approve" type="submit">اعتماد</button>
+                        <button class="btn btn-outline btn-sm" name="action" value="reject" type="submit">رفض</button>
+                        <button class="btn btn-danger btn-sm" name="action" value="delete" type="submit">حذف</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+
+      <!-- الحجوزات -->
+      <% if (activeTab === 'bookings') { %>
+        <section class="card" style="margin-bottom:18px;">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">حجوزات الإرشاد الأسري (<%= counselingBookings.length %>)</h2>
+          <% if (!counselingBookings.length) { %><p class="muted">لا توجد حجوزات.</p><% } else { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>العضو</th><th>المستشار</th><th>الموضوع</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody>
+                  <% counselingBookings.forEach(b => { %>
+                    <tr>
+                      <td><%= b.userName %></td>
+                      <td><%= b.counselor ? b.counselor.fullName : '—' %></td>
+                      <td><%= b.topic %></td>
+                      <td><span class="badge"><%= statusLabels[b.status] || b.status %></span></td>
+                      <td>
+                        <form method="POST" action="/admin/counseling/<%= b.id %>/action" class="action-row">
+                          <button class="btn btn-primary btn-sm" name="action" value="confirmed" type="submit">تأكيد</button>
+                          <button class="btn btn-outline btn-sm" name="action" value="completed" type="submit">مكتمل</button>
+                          <button class="btn btn-danger btn-sm" name="action" value="cancelled" type="submit">إلغاء</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
             </div>
-          <% }) %>
-        <% } %>
-      </div>
+          <% } %>
+        </section>
 
-      <div class="mw-glass-panel">
-        <div class="mw-panel-header">
-          <h3>إدارة جميع الأعضاء (<%= users.length %>)</h3>
-        </div>
-        <div style="overflow-x: auto;">
-          <table class="mw-table">
-            <thead>
-              <tr>
-                <th>الاسم والكود</th>
-                <th>المدينة</th>
-                <th>التوثيق</th>
-                <th>VIP</th>
-                <th>الحظر</th>
-                <th>إجراءات</th>
-              </tr>
-            </thead>
-            <tbody>
-              <% users.forEach(u => { %>
-                <tr>
-                  <td><strong><%= u.name %></strong> (<%= u.memberCode %>)</td>
-                  <td><%= u.city %></td>
-                  <td><%= u.verified ? 'موثق' : 'غير موثق' %></td>
-                  <td><%= u.isVip ? 'نعم' : 'لا' %></td>
-                  <td><%= u.isBanned ? 'موقوف' : 'نشط' %></td>
-                  <td style="display: flex; gap: 6px; flex-wrap: wrap;">
-                    <form action="/admin/action" method="POST" style="display: inline;">
-                      <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                      <input type="hidden" name="userId" value="<%= u.id %>">
-                      <input type="hidden" name="action" value="toggleVerify">
-                      <button type="submit" class="mw-pill-btn">توثيق</button>
-                    </form>
-                    <form action="/admin/action" method="POST" style="display: inline;">
-                      <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                      <input type="hidden" name="userId" value="<%= u.id %>">
-                      <input type="hidden" name="action" value="toggleVip">
-                      <button type="submit" class="mw-pill-btn primary">VIP</button>
-                    </form>
-                    <form action="/admin/action" method="POST" style="display: inline;">
-                      <input type="hidden" name="adminPassword" value="<%= adminSecretToken %>">
-                      <input type="hidden" name="userId" value="<%= u.id %>">
-                      <input type="hidden" name="action" value="toggleBan">
-                      <button type="submit" class="mw-pill-btn danger"><%= u.isBanned ? 'فك الحظر' : 'حظر' %></button>
-                    </form>
-                  </td>
-                </tr>
-              <% }) %>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </main>
-  <% } %>
+        <section class="card">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">حجوزات سوق الزواج والمأذونين (<%= serviceBookings.length %>)</h2>
+          <% if (!serviceBookings.length) { %><p class="muted">لا توجد حجوزات.</p><% } else { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>العضو / الهاتف</th><th>الجهة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody>
+                  <% serviceBookings.forEach(b => { %>
+                    <tr>
+                      <td><strong><%= b.userName %></strong><div class="muted"><%= b.userPhone %></div></td>
+                      <td><%= b.provider ? b.provider.name : '—' %></td>
+                      <td><%= b.preferredDate %></td>
+                      <td><span class="badge"><%= statusLabels[b.status] || b.status %></span></td>
+                      <td>
+                        <form method="POST" action="/admin/service-booking/<%= b.id %>/action" class="action-row">
+                          <button class="btn btn-outline btn-sm" name="action" value="contacted" type="submit">تم التواصل</button>
+                          <button class="btn btn-primary btn-sm" name="action" value="confirmed" type="submit">تأكيد</button>
+                          <button class="btn btn-danger btn-sm" name="action" value="rejected" type="submit">رفض</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
 
-  <script src="/js/lang.js"></script>
-  <script>
-    function toggleAdminPassword() {
-      const input = document.getElementById('adminSecretInput');
-      const btn = document.getElementById('toggleAdminEye');
-      if (!input) return;
-      if (input.type === 'password') {
-        input.type = 'text';
-        if (btn) btn.textContent = '🙈';
-      } else {
-        input.type = 'password';
-        if (btn) btn.textContent = '👁️';
-      }
-    }
-  </script>
+      <!-- مزودو الخدمات والمأذونون -->
+      <% if (activeTab === 'providers') { %>
+        <section class="card" style="margin-bottom:18px;">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">إضافة مزود خدمة أو مأذون جديد</h2>
+          <form method="POST" action="/admin/providers/add" style="display:grid;gap:12px;">
+            <div class="grid-4">
+              <div class="field"><label>الاسم</label><input name="name" type="text" required></div>
+              <div class="field">
+                <label>التصنيف</label>
+                <select name="category">
+                  <% Object.entries(categoryLabels || {}).forEach(([k, lbl]) => { %><option value="<%= k %>"><%= lbl %></option><% }) %>
+                </select>
+              </div>
+              <div class="field"><label>المحافظة</label><input name="governorate" type="text" value="القاهرة" required></div>
+              <div class="field"><label>الهاتف</label><input name="phone" type="text" required></div>
+            </div>
+            <div class="grid-4">
+              <div class="field"><label>المدينة / الحي</label><input name="city" type="text"></div>
+              <div class="field"><label>أقل سعر</label><input name="priceMin" type="number" min="0" value="0"></div>
+              <div class="field"><label>أعلى سعر</label><input name="priceMax" type="number" min="0" value="0"></div>
+              <div class="field"><label>نسبة الخصم %</label><input name="discountPct" type="number" min="0" max="80" value="0"></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>رقم الترخيص (اختياري)</label><input name="licenseNumber" type="text"></div>
+              <div class="field"><label>الوصف</label><input name="description" type="text"></div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+              <input type="checkbox" name="isVerified" value="1" checked style="accent-color:var(--primary);width:16px;height:16px;"> معتمد رسمياً
+            </label>
+            <div><button class="btn btn-primary" type="submit">إضافة إلى السوق</button></div>
+          </form>
+        </section>
+
+        <section class="card">
+          <h3 style="margin:0 0 10px;">المزودون الحاليون (<%= providers.length %>)</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>الاسم</th><th>التصنيف</th><th>المحافظة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+              <tbody>
+                <% providers.forEach(p => { %>
+                  <tr>
+                    <td><strong><%= p.name %></strong><div class="muted"><%= p.phone %></div></td>
+                    <td><%= categoryLabels[p.category] || p.category %></td>
+                    <td><%= p.governorate %></td>
+                    <td>
+                      <span class="badge <%= p.isActive ? 'badge-ok' : 'badge-danger' %>"><%= p.isActive ? 'نشط' : 'موقوف' %></span>
+                      <% if (p.isVerified) { %><span class="badge badge-ok">معتمد</span><% } %>
+                    </td>
+                    <td class="action-row">
+                      <form method="POST" action="/admin/providers/<%= p.id %>/toggle" style="margin:0;">
+                        <input type="hidden" name="field" value="active">
+                        <button class="btn btn-outline btn-sm" type="submit"><%= p.isActive ? 'إيقاف' : 'تفعيل' %></button>
+                      </form>
+                      <form method="POST" action="/admin/providers/<%= p.id %>/toggle" style="margin:0;">
+                        <input type="hidden" name="field" value="verified">
+                        <button class="btn btn-outline btn-sm" type="submit"><%= p.isVerified ? 'سحب اعتماد' : 'اعتماد' %></button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+
+      <!-- سجل العمليات -->
+      <% if (activeTab === 'logs') { %>
+        <section class="card">
+          <h2 style="margin:0 0 12px;font-size:1.12rem;">سجل عمليات الإدارة (آخر 60 عملية)</h2>
+          <% if (!auditLogs.length) { %><p class="muted">لا توجد عمليات مسجلة بعد.</p><% } else { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>الوقت</th><th>العملية</th><th>الهدف</th><th>التفاصيل</th><th>IP</th></tr></thead>
+                <tbody>
+                  <% auditLogs.forEach(l => { %>
+                    <tr>
+                      <td><%= l.createdAt || l.time || l.timestamp || '' %></td>
+                      <td><strong><%= l.action || '' %></strong></td>
+                      <td><%= (l.targetType || l.entity || '') %> #<%= (l.targetId || l.entityId || '') %></td>
+                      <td style="white-space:normal;max-width:260px;"><%= l.details || l.note || l.summary || '' %></td>
+                      <td><%= l.ip || l.ipAddress || '' %></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
+    <% } %>
+  </main>
+
+  <%- include('partials/widgets') %>
 </body>
 </html>

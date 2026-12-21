@@ -1,1288 +1,2199 @@
-require('dotenv').config({ override: true });
-
-process.on('uncaughtException', (err) => {
-  console.error('UNCAUGHT EXCEPTION:', err);
-  process.exit(1);
-});
-
-process.on('unhandledRejection', (reason) => {
-  console.error('UNHANDLED REJECTION:', reason);
-  process.exit(1);
-});
+require('dotenv').config();
 
 const express = require('express');
-const bodyParser = require('body-parser');
-const fs = require('fs');
+const helmet = require('helmet');
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
-const initialUsers = require('./usersData');
+
+const db = require('./db/database');
+const sec = require('./services/cryptoService');
+const { inspectMessage } = require('./services/moderationService');
+const {
+  QUIZ_CONFIG,
+  normalizeQuizPayload,
+  calculateSmartMatch
+} = require('./services/matchingEngine');
+const { GOVERNORATE_CITIES } = require('./data/seedCatalog');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-const ADMIN_SECRET = process.env.ADMIN_PASSWORD || '##ASUSF16';
-const SESSION_SECRET = process.env.SESSION_SECRET || `${ADMIN_SECRET}-mawadda-session-key`;
-const VODAFONE_ETISALAT_WALLET = '01151142575';
+const PORT = Number(process.env.PORT) || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
 
-const GOVERNORATE_CITIES = {
-  'القاهرة': ['مدينة نصر', 'مصر الجديدة', 'المعادي', 'حلوان', 'شبرا', 'التجمع الخامس', 'الرحاب', 'الشروق', 'بدر', 'عين شمس', 'المطرية', 'السيدة زينب', 'باب الشعرية', 'الوايلي', 'المرج'],
-  'الجيزة': ['الدقي', 'المهندسين', 'العجوزة', 'الهرم', 'فيصل', 'الشيخ زايد', '6 أكتوبر', 'البدرشين', 'العياط', 'الصف', 'أطفيح', 'أوسيم', 'كرداسة', 'منشأة القناطر', 'الحوامدية'],
-  'الشرقية': ['الزقازيق', 'العاشر من رمضان', 'بلبيس', 'منيا القمح', 'أبو حماد', 'ههيا', 'الإبراهيمية', 'ديرب نجم', 'فاقوس', 'الحسينية', 'أبو كبير', 'كفر صقر', 'أولاد صقر', 'مشتول السوق', 'القنايات', 'صان الحجر'],
-  'الدقهلية': ['المنصورة', 'طلخا', 'ميت غمر', 'السنبلاوين', 'بلقاس', 'دكرنس', 'شربين', 'منية النصر', 'المطرية', 'الجمالية', 'بني عبيد', 'أجا', 'تمي الأمديد', 'نبروه', 'الكردي', 'ميت سلسيل'],
-  'الإسكندرية': ['المنتزه أول', 'المنتزه ثان', 'شرق الإسكندرية', 'وسط الإسكندرية', 'غرب الإسكندرية', 'الجمرك', 'العامرية أول', 'العامرية ثان', 'برج العرب'],
-  'الغربية': ['طنطا', 'المحلة الكبرى', 'كفر الزيات', 'زفتى', 'السنطة', 'قطور', 'بسيون', 'سمنود'],
-  'المنوفية': ['شبين الكوم', 'مدينة السادات', 'منوف', 'أشمون', 'الباجور', 'تلا', 'قويسنا', 'بركة السبع', 'الشهداء'],
-  'القليوبية': ['بنها', 'شبرا الخيمة', 'قليوب', 'الخانكة', 'كفر شكر', 'طوخ', 'قها', 'العبور', 'الخصوص'],
-  'البحيرة': ['دمنهور', 'كفر الدوار', 'رشيد', 'إدكو', 'أبو المطامير', 'الدلنجات', 'المحمودية', 'إيتاي البارود', 'حوش عيسى', 'شبراخيت', 'كوم حمادة', 'بدر', 'وادي النطرون', 'النوبارية الجديدة'],
-  'كفر الشيخ': ['كفر الشيخ', 'دسوق', 'فوه', 'مطوبس', 'قلين', 'سيدي سالم', 'الرياض', 'بيلا', 'الحامول', 'برج البرلس'],
-  'دمياط': ['دمياط', 'دمياط الجديدة', 'فارسكور', 'الزرقا', 'كفر سعد', 'رأس البر'],
-  'بورسعيد': ['حي الشرق', 'حي العرب', 'حي المناخ', 'حي الضواحي', 'حي الزهور', 'حي الجنوب', 'بورفؤاد'],
-  'الإسماعيلية': ['الإسماعيلية', 'فايد', 'القنطرة شرق', 'القنطرة غرب', 'التل الكبير', 'أبو صوير', 'نفيشة'],
-  'السويس': ['حي السويس', 'حي الأربعين', 'حي الجناين', 'حي عتاقة', 'حي فيصل'],
-  'الفيوم': ['الفيوم', 'الفيوم الجديدة', 'سنورس', 'إطسا', 'أبشواي', 'يوسف الصديق', 'طامية'],
-  'بني سويف': ['بني سويف', 'بني سويف الجديدة', 'الواسطى', 'ناصر', 'إهناسيا', 'ببا', 'سمسطا', 'الفشن'],
-  'المنيا': ['المنيا', 'المنيا الجديدة', 'ملوي', 'دير مواس', 'أبو قرقاص', 'سمالوط', 'مطاي', 'بني مزار', 'مغاغة', 'العدوة'],
-  'أسيوط': ['أسيوط', 'أسيوط الجديدة', 'ديروط', 'القوصية', 'أبنوب', 'منفلوط', 'الفتح', 'أبو تيج', 'الغنايم', 'ساحل سليم', 'البداري', 'صدفا'],
-  'سوهاج': ['سوهاج', 'سوهاج الجديدة', 'أخميم', 'البلينا', 'المراغة', 'المنشأة', 'دار السلام', 'جرجا', 'جهينة', 'ساقلتة', 'طما'],
-  'قنا': ['قنا', 'قنا الجديدة', 'نجع حمادي', 'دشنا', 'قوص', 'نقادة', 'أبو تشت', 'الوقف', 'فرشوط'],
-  'الأقصر': ['الأقصر', 'الأقصر الجديدة', 'طيبة الجديدة', 'إسنا', 'أرمنت', 'القرنة', 'الزينية', 'الطود'],
-  'أسوان': ['أسوان', 'أسوان الجديدة', 'كوم أمبو', 'إدفو', 'دراو', 'نصر النوبة', 'أبو سمبل السياحية'],
-  'البحر الأحمر': ['الغردقة', 'رأس غارب', 'سفاجا', 'القصير', 'مرسى علم', 'الشلاتين', 'حلايب'],
-  'مطروح': ['مرسى مطروح', 'العلمين', 'العلمين الجديدة', 'الضبعة', 'النجيلة', 'سيدي براني', 'السلوم', 'سيوة'],
-  'شمال سيناء': ['العريش', 'الشيخ زويد', 'رفح', 'بئر العبد', 'الحسنة', 'نخل'],
-  'جنوب سيناء': ['الطور', 'شرم الشيخ', 'دهب', 'نويبع', 'طابا', 'سانت كاترين', 'رأس سدر', 'أبو رديس', 'أبو زنيمة'],
-  'الوادي الجديد': ['الخارجة', 'الداخلة', 'الفرافرة', 'باريس', 'بلاط']
+// لا يوجد باسورد أدمن ثابت داخل الكود — يُقرأ حصرياً من .env
+const SESSION_COOKIE = 'mw_session';
+const ADMIN_COOKIE = 'mw_admin';
+const FREE_DAILY_NEW_CHATS = 3;
+const VIP_DEFAULT_AMOUNT = 199;
+const VIP_QUARTERLY_AMOUNT = 499;
+
+const STATUS_LABELS = {
+  pending: 'قيد المراجعة',
+  approved: 'مقبول',
+  rejected: 'مرفوض',
+  unverified: 'غير موثق',
+  open: 'مفتوح',
+  resolved: 'تمت المعالجة',
+  dismissed: 'مغلق بدون إجراء',
+  warned: 'تم التنبيه',
+  deleted: 'تم حذف الرسالة',
+  confirmed: 'مؤكد',
+  completed: 'مكتمل',
+  cancelled: 'ملغي',
+  contacted: 'تم التواصل',
+  error: 'فشل الفحص الآلي (مراجعة يدوية)',
+  suspicious: 'مشتبه به (مراجعة يدوية)',
+  likely_valid: 'يبدو سليماً (بانتظار اعتماد الإدارة)',
+  not_checked: 'لم يُفحص آلياً'
 };
 
-app.disable('x-powered-by');
+const CATEGORY_LABELS = {
+  maazoun: 'مأذونون شرعيون معتمدون',
+  wedding_hall: 'قاعات أفراح وكتب كتاب',
+  furniture: 'تجهيزات وتأثيث ومفروشات',
+  event_planner: 'منظمو حفلات',
+  photography: 'تصوير وتوثيق مناسبات',
+  other: 'خدمات أخرى'
+};
+
+const RELATION_LABELS = {
+  father: 'الأب',
+  brother: 'الأخ',
+  uncle: 'العم / الخال',
+  mother: 'الأم',
+  other: 'ولي أمر معتمد'
+};
+
+// توليد مفتاح مؤقت آمن في حال نسيان SESSION_SECRET في بيئة التطوير فقط
+const RUNTIME_SESSION_SECRET = (process.env.SESSION_SECRET || '').trim() || (() => {
+  console.warn('⚠️ SESSION_SECRET missing in .env — using temporary runtime secret (sessions reset on restart).');
+  return crypto.randomBytes(32).toString('hex');
+})();
+const ADMIN_TOKEN_SECRET = `${RUNTIME_SESSION_SECRET}:admin-panel`;
+
+// ==========================================
+// 1. إعدادات Express والأمان العام
+// ==========================================
 app.set('trust proxy', 1);
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
 
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
-});
-
-app.use((req, res, next) => {
-  const origSend = res.send.bind(res);
-  res.send = function (body) {
-    if (typeof body === 'string' && body.includes('</body>') && !body.includes('/js/lang.js')) {
-      body = body.replace('</body>', '<script src="/js/lang.js"></script>\n</body>');
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'", 'blob:'],
+        connectSrc: ["'self'"],
+        frameSrc: ["'self'", 'https://meet.jit.si']
+      }
     }
-    return origSend(body);
-  };
+  })
+);
+
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '10mb' }));
+// يتم تقديم مجلد public فقط؛ مجلد private_uploads محمي بالكامل ولا يُعرض أبداً كملفات ثابتة
+app.use(express.static(path.join(__dirname, 'public')));
+
+// محلل Cookies بدون مكتبات إضافية
+function parseCookies(header) {
+  const out = {};
+  if (!header || typeof header !== 'string') return out;
+  header.split(';').forEach(pair => {
+    const idx = pair.indexOf('=');
+    if (idx === -1) return;
+    const key = pair.slice(0, idx).trim();
+    const rawVal = pair.slice(idx + 1).trim();
+    try {
+      out[key] = decodeURIComponent(rawVal);
+    } catch {
+      out[key] = rawVal;
+    }
+  });
+  return out;
+}
+
+app.use((req, res, next) => {
+  req.cookies = parseCookies(req.headers.cookie || '');
   next();
 });
 
+// Rate Limiting مع تنظيف دوري للذاكرة لمنع تسرب الذاكرة
 const rateBuckets = new Map();
-function createRateLimiter(windowMs, maxRequests, messageAr) {
-  return (req, res, next) => {
-    const ip = req.ip || req.connection?.remoteAddress || 'unknown';
-    const key = `${req.path}:${ip}`;
-    const now = Date.now();
-    const entry = rateBuckets.get(key);
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, entry] of rateBuckets.entries()) {
+    if (now > entry.resetAt) rateBuckets.delete(key);
+  }
+}, 10 * 60 * 1000).unref();
 
-    if (!entry || now > entry.resetAt) {
+function createRateLimiter(maxRequests, windowMs) {
+  return (req, res, next) => {
+    const key = `${req.ip}:${req.baseUrl}${req.path}`;
+    const now = Date.now();
+    const current = rateBuckets.get(key);
+    if (!current || now > current.resetAt) {
       rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
       return next();
     }
-
-    if (entry.count >= maxRequests) {
-      return res.status(429).send(messageAr || 'تم تجاوز الحد المسموح من المحاولات، حاول بعد قليل.');
+    if (current.count >= maxRequests) {
+      if (req.path.startsWith('/api/')) {
+        return res.status(429).json({ error: 'تم تجاوز عدد المحاولات المسموح بها، يرجى الانتظار قليلاً.' });
+      }
+      return res.status(429).send('تم تجاوز عدد المحاولات المسموح بها، يرجى الانتظار دقيقة ثم إعادة المحاولة.');
     }
-
-    entry.count += 1;
+    current.count += 1;
     next();
   };
 }
 
-app.use(bodyParser.json({ limit: '6mb' }));
-app.use(bodyParser.urlencoded({ extended: true, limit: '6mb' }));
-app.use(express.static('public'));
-app.set('view engine', 'ejs');
+const authLimiter = createRateLimiter(20, 10 * 60 * 1000);
+const adminLoginLimiter = createRateLimiter(8, 15 * 60 * 1000);
+const apiLimiter = createRateLimiter(90, 60 * 1000);
+const uploadLimiter = createRateLimiter(12, 10 * 60 * 1000);
 
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'database.json');
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-
-function saveAvatarFromBase64(base64Data) {
-  if (!base64Data || typeof base64Data !== 'string') return null;
-  const match = base64Data.match(/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i);
-  if (!match) return null;
-  if (base64Data.length > 4_500_000) return null;
-  return base64Data;
+// دوال الكوكيز الآمنة (تعمل محلياً على HTTP وعلى Railway HTTPS)
+function isHttpsRequest(req) {
+  return Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https');
 }
 
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
-  return `${salt}:${derived}`;
-}
-
-function verifyPassword(password, storedHash) {
-  if (!storedHash || typeof storedHash !== 'string') return false;
-  const rawPass = String(password);
-
-  if (storedHash.includes(':')) {
-    const [salt, keyHex] = storedHash.split(':');
-    if (!salt || !keyHex) return false;
-    const derivedBuf = crypto.scryptSync(rawPass, salt, 64);
-    const keyBuf = Buffer.from(keyHex, 'hex');
-    if (derivedBuf.length !== keyBuf.length) return false;
-    return crypto.timingSafeEqual(derivedBuf, keyBuf);
-  }
-
-  const legacySha = crypto.createHash('sha256').update(rawPass).digest('hex');
-  const a = Buffer.from(legacySha);
-  const b = Buffer.from(storedHash);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-function signMemberCode(memberCode) {
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(String(memberCode)).digest('hex').slice(0, 24);
-  return `${memberCode}.${sig}`;
-}
-
-function verifySignedMemberCode(cookieVal) {
-  if (!cookieVal || typeof cookieVal !== 'string') return null;
-  if (!cookieVal.includes('.')) return null;
-  const [code, sig] = cookieVal.split('.');
-  if (!code || !sig) return null;
-  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(code).digest('hex').slice(0, 24);
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  return code;
-}
-
-function getCookieOptions(maxAgeSeconds) {
-  const isHttps = process.env.NODE_ENV === 'production' || Boolean(process.env.RAILWAY_ENVIRONMENT);
-  const parts = ['Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAgeSeconds}`];
-  if (isHttps) parts.push('Secure');
-  return parts.join('; ');
-}
-
-function loadDatabase() {
-  if (fs.existsSync(DB_FILE)) {
-    try {
-      const raw = fs.readFileSync(DB_FILE, 'utf8');
-      const parsed = JSON.parse(raw);
-      return {
-        registeredUsers: parsed.registeredUsers || [],
-        directMessages: parsed.directMessages || {},
-        userOverrides: parsed.userOverrides || {},
-        vipRequests: parsed.vipRequests || [],
-        userReports: parsed.userReports || [],
-        chatGroups: parsed.chatGroups || []
-      };
-    } catch (e) {
-      console.error('Error reading DB:', e);
-    }
-  }
-  return {
-    registeredUsers: [],
-    directMessages: {},
-    userOverrides: {},
-    vipRequests: [],
-    userReports: [],
-    chatGroups: []
-  };
-}
-
-function saveDatabase() {
-  fs.writeFileSync(
-    DB_FILE,
-    JSON.stringify({ registeredUsers, directMessages, userOverrides, vipRequests, userReports, chatGroups }, null, 2),
-    'utf8'
-  );
-}
-
-let { registeredUsers, directMessages, userOverrides, vipRequests, userReports, chatGroups } = loadDatabase();
-
-function getDefaultQuiz(user) {
-  const id = Number(user.id) || 1;
-  return {
-    finance: id % 2 === 0 ? 'مشاركة' : 'الزوج_مسؤول',
-    work: user.preferences?.ambition === 'عالي' ? 'داعم_للعمل' : 'مرن_حسب_الظروف',
-    housing: id % 3 === 0 ? 'قرب_الأهل' : 'مستقل_تماماً',
-    conflict: user.preferences?.lifestyle === 'هادئ' ? 'حوار_هادئ' : 'مصارحة_فورية',
-    familyRole: user.preferences?.family === 'تقليدي' ? 'تقليدي_واضح' : 'تشاركي_حديث',
-    future: id % 2 === 0 ? 'استقرار_سريع' : 'تخطيط_تدريجي'
-  };
-}
-
-function getAllUsers() {
-  const combined = [...registeredUsers, ...initialUsers];
-  return combined.map(u => {
-    const ov = userOverrides[u.id] || {};
-    return {
-      ...u,
-      verified: ov.verified !== undefined ? ov.verified : Boolean(u.verified),
-      isVip: ov.isVip !== undefined ? ov.isVip : Boolean(u.isVip),
-      isBanned: ov.isBanned !== undefined ? ov.isBanned : Boolean(u.isBanned),
-      profileViews: ov.profileViews !== undefined ? ov.profileViews : (u.profileViews || (12 + (Number(u.id) % 35))),
-      quiz: u.quiz || getDefaultQuiz(u),
-      blockedUsers: u.blockedUsers || [],
-      avatarPrivacy: u.avatarPrivacy || 'all'
-    };
+function setSignedCookie(req, res, name, value, maxAgeSec) {
+  res.cookie(name, value, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: IS_PROD && isHttpsRequest(req),
+    maxAge: maxAgeSec * 1000,
+    path: '/'
   });
 }
 
-const aiChats = {};
-initialUsers.forEach(u => {
-  aiChats[u.id] = [
-    {
-      sender: u.name,
-      text: `أهلاً بك، أنا ${u.name} (عضوية ${u.memberCode}) - ${u.job} من ${u.city}. يسعدني التعارف الجاد والمحترم.`
+function clearAuthCookie(req, res, name) {
+  res.clearCookie(name, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: IS_PROD && isHttpsRequest(req),
+    path: '/'
+  });
+}
+
+// ==========================================
+// 2. دوال مساعدة للمستخدمين والأمان
+// ==========================================
+function findUserById(id) {
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) return null;
+  return db.getAllUsers().find(u => Number(u.id) === numId) || null;
+}
+
+function findRegUserById(id) {
+  const numId = Number(id);
+  return db.state.registeredUsers.find(u => Number(u.id) === numId) || null;
+}
+
+function applyUserUpdate(userId, patch) {
+  const uid = Number(userId);
+  if (!db.state.userOverrides[uid]) db.state.userOverrides[uid] = {};
+  Object.assign(db.state.userOverrides[uid], patch);
+
+  const reg = findRegUserById(uid);
+  if (reg) {
+    Object.assign(reg, patch);
+  }
+  const updated = findUserById(uid);
+  if (updated) db.syncUserToMySQL(updated);
+  return updated;
+}
+
+function getAuthenticatedUser(req) {
+  const token = req.cookies[SESSION_COOKIE];
+  const payload = sec.verifySignedToken(token, RUNTIME_SESSION_SECRET);
+  if (!payload || !payload.uid) return null;
+  const user = findUserById(payload.uid);
+  if (!user || user.isBanned) return null;
+  return user;
+}
+
+function isAdminAuthenticated(req) {
+  const token = req.cookies[ADMIN_COOKIE];
+  const payload = sec.verifySignedToken(token, ADMIN_TOKEN_SECRET);
+  return Boolean(payload && payload.role === 'admin');
+}
+
+function requireAuth(req, res, next) {
+  if (!req.user) {
+    if (req.path.startsWith('/api/')) {
+      return res.status(401).json({ error: 'يرجى تسجيل الدخول أولاً.' });
     }
-  ];
+    return res.redirect('/login?error=' + encodeURIComponent('يرجى تسجيل الدخول للمتابعة.'));
+  }
+  next();
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.isAdmin) {
+    if (req.path.startsWith('/api/')) {
+      return res.status(403).json({ error: 'غير مصرح — جلسة الإدارة مطلوبة.' });
+    }
+    return res.redirect('/admin?err=' + encodeURIComponent('انتهت جلسة الإدارة، يرجى تسجيل الدخول.'));
+  }
+  next();
+}
+
+function hasConversationBetween(idA, idB) {
+  const key = db.getConversationKey(idA, idB);
+  const msgs = db.state.directMessages[key];
+  return Array.isArray(msgs) && msgs.length > 0;
+}
+
+function canViewAvatar(targetUser, viewer) {
+  if (!targetUser || !targetUser.avatar) return false;
+  if (viewer && (viewer.isAdminView || Number(viewer.id) === Number(targetUser.id))) return true;
+  const privacy = targetUser.avatarPrivacy || 'matches_only';
+  if (privacy === 'all' || privacy === 'public') return true;
+  if (privacy === 'hidden') return false;
+  if (!viewer) return false;
+  if (privacy === 'vip_only') return Boolean(viewer.isVip);
+  if (hasConversationBetween(viewer.id, targetUser.id)) return true;
+  return calculateSmartMatch(targetUser, viewer).score >= 70;
+}
+
+function decryptMsg(msg) {
+  if (!msg) return '';
+  if (msg.encrypted) return sec.decryptText(msg.encrypted);
+  return String(msg.text || '');
+}
+
+function buildCityLabel(governorate, city) {
+  const gov = String(governorate || '').trim();
+  const c = String(city || '').trim();
+  if (gov && c) return `${gov} - ${c}`;
+  return gov || c || 'القاهرة - مدينة نصر';
+}
+
+function extractGovFromCity(cityStr) {
+  return String(cityStr || 'غير محدد').split('-')[0].trim() || 'غير محدد';
+}
+
+function safeRedirectPath(rawPath, fallback) {
+  const p = String(rawPath || '').trim();
+  if (!p || !p.startsWith('/') || p.startsWith('//')) return fallback;
+  return p;
+}
+
+function generateMemberCode() {
+  const maxAttempts = 20;
+  for (let i = 0; i < maxAttempts; i++) {
+    const code = `MW-${crypto.randomInt(1000, 9999)}`;
+    const exists = db.getAllUsers().some(u => u.memberCode === code);
+    if (!exists) return code;
+  }
+  return `MW-${Date.now().toString().slice(-5)}`;
+}
+
+// حقن البيانات المشتركة داخل جميع قوالب EJS
+app.use((req, res, next) => {
+  req.user = getAuthenticatedUser(req);
+  req.isAdmin = isAdminAuthenticated(req);
+
+  res.locals.currentUser = req.user ? sec.sanitizeUserForViewSafe?.(req.user) || db.sanitizeUserForView(req.user) : null;
+  res.locals.inboxCount = req.user ? db.getInboxCount(req.user.id) : 0;
+  res.locals.hasGuardian = Boolean(req.user && db.state.guardians[req.user.id]?.isActive);
+  res.locals.isAdminLoggedIn = req.isAdmin;
+  res.locals.walletNumber = (process.env.VIP_WALLET_NUMBER || '').trim() || '01XXXXXXXXX';
+  res.locals.governorateCities = GOVERNORATE_CITIES;
+  res.locals.statusLabels = STATUS_LABELS;
+  res.locals.categoryLabels = CATEGORY_LABELS;
+  res.locals.relationLabels = RELATION_LABELS;
+  res.locals.currentPath = req.path;
+  res.locals.dbStatus = db.getDbStatus();
+  next();
 });
 
-function parseCookies(req) {
-  const list = {};
-  const rc = req.headers?.cookie;
-  if (!rc) return list;
-  rc.split(';').forEach(cookie => {
-    const parts = cookie.split('=');
-    list[parts.shift().trim()] = decodeURIComponent(parts.join('='));
-  });
-  return list;
-}
-
-function getCurrentUser(req) {
-  const cookies = parseCookies(req);
-  const code = verifySignedMemberCode(cookies.mawadda_member);
-  if (!code) return null;
-  return getAllUsers().find(u => u.memberCode === code && u.isRealUser) || null;
-}
-
-function calculateSmartMatch(targetUser, viewer) {
-  if (!viewer) {
-    return { score: 78, reasons: ['توافق مبدئي في التوجه الجاد لبناء أسرة'] };
-  }
-
-  let points = 25;
-  const reasons = [];
-
-  if (targetUser.preferences.lifestyle === viewer.preferences.lifestyle) {
-    points += 10;
-    reasons.push(`نمط حياة متقارب (${targetUser.preferences.lifestyle})`);
-  }
-  if (targetUser.preferences.ambition === viewer.preferences.ambition) {
-    points += 10;
-    reasons.push(`نفس مستوى الطموح (${targetUser.preferences.ambition})`);
-  }
-  if (targetUser.preferences.family === viewer.preferences.family) {
-    points += 10;
-    reasons.push(`رؤية أسرية متوافقة (${targetUser.preferences.family})`);
-  }
-
-  const q1 = viewer.quiz || getDefaultQuiz(viewer);
-  const q2 = targetUser.quiz || getDefaultQuiz(targetUser);
-
-  if (q1.finance === q2.finance) { points += 8; reasons.push('التخطيط المالي'); }
-  if (q1.work === q2.work) { points += 8; reasons.push('الرؤية حول العمل والأسرة'); }
-  if (q1.housing === q2.housing) { points += 8; reasons.push('طبيعة السكن والاستقلال'); }
-  if (q1.conflict === q2.conflict) { points += 8; reasons.push('أسلوب الحوار وإدارة الخلافات'); }
-  if (q1.familyRole === q2.familyRole) { points += 7; reasons.push('توزيع المسؤوليات الأسرية'); }
-  if (q1.future === q2.future) { points += 6; reasons.push('وتيرة التخطيط للمستقبل'); }
-
-  const finalScore = Math.min(99, points);
-  const summary =
-    reasons.length >= 2
-      ? `تتفقان بنسبة ${finalScore}% خاصة في ${reasons.slice(0, 3).join(' و')}.`
-      : `توافق عام بنسبة ${finalScore}% مع فرصة جيدة للتفاهم بالحوار.`;
-
-  return { score: finalScore, summary, reasons };
-}
-
-function canViewUserAvatar(targetUser, viewer, matchScore) {
-  if (!targetUser.avatar) return false;
-  if (!viewer || viewer.id === targetUser.id) return true;
-  if (targetUser.avatarPrivacy === 'compatible') {
-    return matchScore >= 75 || Boolean(viewer.isVip);
-  }
-  return true;
-}
-
-function isBlockedBetween(userA, userB) {
-  if (!userA || !userB) return false;
-  const aBlocks = userA.blockedUsers || [];
-  const bBlocks = userB.blockedUsers || [];
-  return aBlocks.includes(Number(userB.id)) || bBlocks.includes(Number(userA.id));
-}
-
-function isValidRealName(rawName) {
-  const cleaned = (rawName || '').trim().replace(/\s+/g, ' ');
-  const words = cleaned.split(' ');
-  if (words.length < 2) return false;
-  const lettersOnlyRegex = /^[\u0621-\u064Aa-zA-Z]{2,}$/;
-  for (const w of words) {
-    if (!lettersOnlyRegex.test(w)) return false;
-    if (/^(.)\1+$/.test(w)) return false;
-  }
-  return true;
-}
-
-function isValidEgyptianMobile(phone) {
-  const clean = String(phone || '').trim();
-  return /^(010|011|012|015)\d{8}$/.test(clean);
-}
-
-function getConversationKey(id1, id2) {
-  const a = Number(id1);
-  const b = Number(id2);
-  return a < b ? `${a}_${b}` : `${b}_${a}`;
-}
-
-function getInboxCount(userId) {
-  let count = 0;
-  Object.keys(directMessages).forEach(key => {
-    const parts = key.split('_').map(Number);
-    if (parts.includes(Number(userId))) {
-      const msgs = directMessages[key] || [];
-      if (msgs.length > 0 && msgs[msgs.length - 1].senderId !== Number(userId)) {
-        count++;
-      }
-    }
-  });
-  return count;
-}
-
-function getTodayStartedChatsCount(user) {
-  if (!user.dailyChats) return 0;
-  const today = new Date().toISOString().slice(0, 10);
-  if (user.dailyChats.date !== today) return 0;
-  return (user.dailyChats.targets || []).length;
-}
-
-async function verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount) {
+// ==========================================
+// 3. تكامل الذكاء الاصطناعي (Groq + Fail-Closed للإيصالات)
+// ==========================================
+async function callGroqChat(messages, maxTokens = 550) {
   const apiKey = (process.env.GROQ_API_KEY || '').trim();
-  if (!receiptBase64 || !receiptBase64.startsWith('data:image/')) {
-    return { valid: false, confidence: 0, note: 'لم يتم إرفاق صورة إيصال صالحة.' };
-  }
+  if (!apiKey) return null;
 
+  const models = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+  for (const model of models) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 14000);
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.55,
+          max_tokens: maxTokens
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+      if (!response.ok) continue;
+      const data = await response.json();
+      const text = data?.choices?.[0]?.message?.content;
+      if (text) return String(text).trim();
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+// Strict Fail-Closed: لا يُقبل أي إيصال تلقائياً أبداً عند غياب المفتاح أو فشل الـ API
+async function verifyTransferReceiptWithAI(base64Image, expectedAmount) {
+  const apiKey = (process.env.GROQ_API_KEY || '').trim();
   if (!apiKey) {
-    return { valid: true, confidence: 80, note: 'تم إرسال الإيصال للمراجعة الإدارية.' };
+    return {
+      aiCheckStatus: 'not_checked',
+      aiNote: 'مفتاح الفحص الآلي غير مفعّل — الإيصال محوّل للمراجعة اليدوية من الإدارة.'
+    };
   }
 
   try {
-    const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
-      headers: { Authorization: `Bearer ${apiKey}` }
-    });
-    const modelsData = await modelsRes.json();
-    const visionModel =
-      (modelsData.data || [])
-        .map(m => m.id)
-        .find(id => id.includes('vision') || id.includes('maverick') || id.includes('scout')) ||
-      'meta-llama/llama-4-scout-17b-16e-instruct';
-
-    const aiRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: visionModel,
-        temperature: 0.1,
+        model: 'llama-3.2-11b-vision-preview',
         messages: [
           {
             role: 'user',
             content: [
               {
                 type: 'text',
-                text: `أنت مدقق مالي لمحافظ الدفع الإلكتروني في مصر (فودافون كاش / اتصالات كاش).
-الرقم المستلم المطلوب: ${VODAFONE_ETISALAT_WALLET}
-المبلغ المطلوب لباقة VIP: ${amount || '199'} جنيه.
-رقم محفظة المرسل المدخل: ${senderPhone || 'غير مذكور'}.
-افحص الصورة المرفقة بدقة: هل تبدو كإيصال أو لقطة شاشة لتحويل مالي/محفظة إلكترونية؟
-أجب بصيغة JSON فقط بدون أي نص إضافي بهذا الشكل:
-{"isReceipt": true أو false, "confidence": رقم من 0 إلى 100, "reason": "شرح مختصر بالعربية"}`
+                text: `افحص صورة إيصال التحويل المالي هذه بدقة. هل تبدو كإيصال تحويل حقيقي بقيمة ${expectedAmount} جنيه مصري؟ أجب بصيغة JSON فقط بدون أي نص آخر: {"looksValid": true/false, "reason": "سبب مختصر بالعربية"}`
               },
-              {
-                type: 'image_url',
-                image_url: { url: receiptBase64 }
-              }
+              { type: 'image_url', image_url: { url: base64Image } }
             ]
           }
-        ]
-      })
+        ],
+        temperature: 0.1,
+        max_tokens: 180
+      }),
+      signal: controller.signal
     });
+    clearTimeout(timeout);
 
-    const data = await aiRes.json();
-    const rawText = data.choices?.[0]?.message?.content || '';
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]);
-      const conf = Number(parsed.confidence) || 75;
+    if (!response.ok) {
       return {
-        valid: Boolean(parsed.isReceipt) && conf >= 45,
-        confidence: conf,
-        note: parsed.reason || 'تم إرسال الإيصال للمراجعة الإدارية.'
+        aiCheckStatus: 'error',
+        aiNote: 'تعذر إتمام الفحص الآلي — تم تحويل الإيصال للمراجعة اليدوية (لم يُقبل تلقائياً).'
       };
     }
 
-    return { valid: true, confidence: 75, note: 'تم إرسال الطلب للمراجعة الإدارية.' };
-  } catch (err) {
-    console.error('Receipt verification error:', err);
-    return { valid: true, confidence: 70, note: 'تم إرسال الإيصال للمراجعة الإدارية.' };
+    const data = await response.json();
+    const raw = String(data?.choices?.[0]?.message?.content || '');
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) {
+      return {
+        aiCheckStatus: 'error',
+        aiNote: 'نتيجة الفحص الآلي غير واضحة — محوّل للمراجعة اليدوية.'
+      };
+    }
+    const parsed = JSON.parse(match[0]);
+    if (parsed.looksValid === true) {
+      return {
+        aiCheckStatus: 'likely_valid',
+        aiNote: `تقييم مبدئي إيجابي: ${String(parsed.reason || 'الصورة تبدو كإيصال تحويل').slice(0, 180)} — بانتظار اعتماد الأدمن النهائي.`
+      };
+    }
+    return {
+      aiCheckStatus: 'suspicious',
+      aiNote: `تنبيه مراجعة: ${String(parsed.reason || 'الصورة غير واضحة أو غير مطابقة للمبلغ').slice(0, 180)}`
+    };
+  } catch {
+    return {
+      aiCheckStatus: 'error',
+      aiNote: 'حدث خطأ أثناء الفحص الآلي — محوّل للمراجعة اليدوية (Fail-Closed).'
+    };
   }
 }
 
-async function getAvailableModel(apiKey) {
-  const res = await fetch('https://api.groq.com/openai/v1/models', {
-    headers: { Authorization: `Bearer ${apiKey}` }
+// ==========================================
+// 4. المسارات العامة والمصادقة (Auth & OTP)
+// ==========================================
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    db: db.getDbStatus(),
+    uptimeSec: Math.round(process.uptime()),
+    timestamp: new Date().toISOString()
   });
-  const data = await res.json();
-  if (!res.ok || !data.data) return 'llama-3.1-8b-instant';
-  const chatModels = data.data
-    .map(m => m.id)
-    .filter(id => !id.includes('whisper') && !id.includes('guard') && !id.includes('tts'));
-  const preferred = chatModels.find(id => id.includes('70b') || id.includes('llama') || id.includes('qwen') || id.includes('gpt'));
-  return preferred || chatModels[0] || 'llama-3.1-8b-instant';
-}
-
-function requireAuth(req, res, next) {
-  const user = getCurrentUser(req);
-  if (!user) return res.redirect('/login');
-  if (user.isBanned) {
-    res.setHeader('Set-Cookie', `mawadda_member=; ${getCookieOptions(0)}`);
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'تم إيقاف هذا الحساب من قِبل إدارة المنصة لمخالفة شروط الاستخدام الجاد.'
-    });
-  }
-  req.currentUser = user;
-  req.inboxCount = getInboxCount(user.id);
-  next();
-}
+});
 
 app.get('/login', (req, res) => {
-  const existingUser = getCurrentUser(req);
-  res.render('login', { currentUser: existingUser, errorMsg: null });
+  if (req.user) return res.redirect('/');
+  res.render('login', {
+    tab: req.query.tab === 'register' ? 'register' : 'login',
+    error: req.query.error || null,
+    msg: req.query.msg || null
+  });
 });
 
-app.post('/signin', createRateLimiter(15 * 60 * 1000, 15, 'محاولات تسجيل دخول كثيرة، انتظر 15 دقيقة.'), (req, res) => {
-  const identifier = (req.body.identifier || '').trim().replace(/\s+/g, ' ');
-  const password = (req.body.password || '').trim();
+app.get('/register', (req, res) => res.redirect('/login?tab=register'));
 
-  if (!identifier || !password) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'يرجى إدخال الاسم أو رقم العضوية والرقم السري.'
-    });
+app.post('/login', authLimiter, (req, res) => {
+  const mode = req.body.mode === 'register' ? 'register' : 'login';
+
+  if (mode === 'login') {
+    const identifier = String(req.body.identifier || '').trim();
+    const password = String(req.body.password || '');
+
+    if (!identifier || !password) {
+      return res.redirect('/login?error=' + encodeURIComponent('يرجى إدخال البريد/الهاتف/كود العضو وكلمة المرور.'));
+    }
+
+    const users = db.getAllUsers();
+    const lowerId = identifier.toLowerCase();
+    const matched = users.find(
+      u =>
+        (u.memberCode && u.memberCode.toLowerCase() === lowerId) ||
+        (u.email && u.email.toLowerCase() === lowerId) ||
+        (u.phone && u.phone === identifier)
+    );
+
+    if (!matched || !matched.passwordHash || !sec.verifyPassword(password, matched.passwordHash)) {
+      return res.redirect('/login?error=' + encodeURIComponent('بيانات الدخول غير صحيحة.'));
+    }
+    if (matched.isBanned) {
+      return res.redirect('/login?error=' + encodeURIComponent('تم تعليق هذا الحساب لمخالفة سياسات المنصة.'));
+    }
+
+    // ترقية تشفير الحسابات القديمة من SHA-256 إلى scrypt تلقائياً عند نجاح الدخول
+    if (!String(matched.passwordHash).includes(':')) {
+      const reg = findRegUserById(matched.id);
+      if (reg) {
+        reg.passwordHash = sec.hashPassword(password);
+        db.saveDatabase();
+      }
+    }
+
+    const token = sec.signToken({ uid: matched.id }, RUNTIME_SESSION_SECRET, 7 * 86400);
+    setSignedCookie(req, res, SESSION_COOKIE, token, 7 * 86400);
+    return res.redirect('/');
   }
 
-  const found = getAllUsers().find(
-    u =>
-      u.isRealUser &&
-      (u.name === identifier || u.memberCode.toUpperCase() === identifier.toUpperCase())
-  );
+  // مسار التسجيل الجديد
+  const name = String(req.body.name || '').trim().replace(/\s+/g, ' ');
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const phone = String(req.body.phone || '').trim();
+  const password = String(req.body.password || '');
+  const gender = req.body.gender === 'أنثى' ? 'أنثى' : 'ذكر';
+  const age = Number(req.body.age);
+  const governorate = String(req.body.governorate || '').trim();
+  const city = String(req.body.city || '').trim();
+  const job = String(req.body.job || '').trim().slice(0, 100);
+  const education = String(req.body.education || 'جامعي').trim().slice(0, 80);
+  const maritalStatus = String(req.body.maritalStatus || 'أعزب / عزباء').trim().slice(0, 60);
+  const incomeTier = String(req.body.incomeTier || 'متوسط').trim().slice(0, 40);
+  const bio = String(req.body.bio || '').trim().slice(0, 600);
+  const lifestyle = String(req.body.lifestyle || 'متوازن').trim();
+  const ambition = String(req.body.ambition || 'متوسط').trim();
+  const family = String(req.body.family || 'تقليدي').trim();
+  const avatarBase64 = String(req.body.avatarBase64 || '');
 
-  if (!found || !verifyPassword(password, found.passwordHash)) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'خطأ في الاسم أو رقم العضوية أو الرقم السري، يرجى التحقق والمحاولة مرة أخرى.'
-    });
+  if (!sec.isValidRealName(name)) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('يرجى إدخال اسم ثنائي حقيقي على الأقل بحروف صحيحة.'));
+  }
+  if (!sec.isValidEmail(email)) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('يرجى إدخال بريد إلكتروني صحيح.'));
+  }
+  if (!sec.isValidEgyptianMobile(phone)) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('يرجى إدخال رقم موبايل مصري صحيح (11 رقم يبدأ بـ 010/011/012/015).'));
+  }
+  if (password.length < 8) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('كلمة المرور يجب أن تكون 8 أحرف على الأقل.'));
+  }
+  if (!Number.isInteger(age) || age < 18 || age > 75) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('يجب أن يكون العمر بين 18 و75 عاماً.'));
+  }
+  if (!GOVERNORATE_CITIES[governorate]) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('يرجى اختيار محافظة صحيحة.'));
   }
 
-  if (found.isBanned) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'هذا الحساب موقوف حالياً من قِبل الإدارة.'
-    });
+  const allUsers = db.getAllUsers();
+  if (allUsers.some(u => u.email && u.email.toLowerCase() === email)) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('البريد الإلكتروني مسجل بالفعل.'));
+  }
+  if (allUsers.some(u => u.phone && u.phone === phone)) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('رقم الموبايل مسجل بالفعل.'));
   }
 
-  res.setHeader('Set-Cookie', `mawadda_member=${encodeURIComponent(signMemberCode(found.memberCode))}; ${getCookieOptions(31536000)}`);
-  res.redirect('/');
-});
-
-app.post('/login', createRateLimiter(60 * 60 * 1000, 10, 'تم تجاوز حد إنشاء الحسابات من هذا الجهاز مؤقتاً.'), (req, res) => {
-  const alreadyRegistered = getCurrentUser(req);
-  if (alreadyRegistered) {
-    return res.render('login', {
-      currentUser: alreadyRegistered,
-      errorMsg: `أنت مسجل بالفعل برقم العضوية (${alreadyRegistered.memberCode}) ولا يمكنك إنشاء أكثر من حساب.`
-    });
+  let avatarPath = null;
+  if (avatarBase64.startsWith('data:image/')) {
+    const savedFile = sec.saveImageFile(avatarBase64, db.AVATARS_DIR, 'avatar', 2_500_000);
+    if (savedFile) avatarPath = `/uploads/avatars/${savedFile}`;
   }
 
-  const password = (req.body.password || '').trim();
-  if (password.length < 4) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'يرجى إدخال كلمة سر مكونة من 4 أحرف أو أرقام على الأقل.'
-    });
-  }
-
-  const rawName = (req.body.name || '').trim().replace(/\s+/g, ' ');
-  if (!isValidRealName(rawName)) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'يرجى إدخال اسم حقيقي ثنائي على الأقل (بدون أرقام أو حروف مفردة).'
-    });
-  }
-
-  const duplicateName = registeredUsers.find(u => u.name === rawName);
-  if (duplicateName) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: `هذا الاسم مسجل بالفعل برقم عضوية (${duplicateName.memberCode}). سجل الدخول بالرقم السري.`
-    });
-  }
-
-  const governorate = (req.body.governorate || '').trim();
-  const cityName = (req.body.cityName || '').trim();
-  const validCities = GOVERNORATE_CITIES[governorate] || [];
-  if (!governorate || !validCities.includes(cityName)) {
-    return res.render('login', {
-      currentUser: null,
-      errorMsg: 'يرجى اختيار المحافظة ثم اختيار المدينة / المركز من القائمة.'
-    });
-  }
-
-  const newId = 100 + registeredUsers.length + 1;
-  const memberCode = `MW-${1000 + newId}`;
-  const fullCity = `${governorate} - ${cityName}`;
-  const avatarUrl = saveAvatarFromBase64(req.body.avatarBase64);
-
+  const newId = db.nextId('userId');
+  const memberCode = generateMemberCode();
   const newUser = {
     id: newId,
     memberCode,
-    email: '',
-    passwordHash: hashPassword(password),
-    avatar: avatarUrl,
-    avatarPrivacy: req.body.avatarPrivacy === 'compatible' ? 'compatible' : 'all',
-    verified: true,
+    name,
+    email,
+    phone,
+    passwordHash: sec.hashPassword(password),
+    gender,
+    age,
+    city: buildCityLabel(governorate, city || GOVERNORATE_CITIES[governorate][0]),
+    job: job || 'غير محدد',
+    education,
+    maritalStatus,
+    incomeTier,
+    bio: bio || 'عضو جديد يبحث عن شريك حياة جاد لبناء أسرة مستقرة.',
+    avatar: avatarPath,
+    avatarPrivacy: 'matches_only',
+    preferences: { lifestyle, ambition, family },
+    verified: false, // لا توثيق تلقائي — يلزم OTP ومستندات ومراجعة الإدارة
+    emailVerified: false,
+    kycStatus: 'unverified',
     isVip: false,
     isBanned: false,
     isRealUser: true,
-    name: rawName,
-    age: Math.min(75, Math.max(18, parseInt(req.body.age, 10) || 25)),
-    gender: req.body.gender === 'أنثى' ? 'أنثى' : 'ذكر',
-    seeking: req.body.seeking === 'ذكر' ? 'ذكر' : 'أنثى',
-    city: fullCity,
-    job: (req.body.job || '').trim().slice(0, 80),
-    bio: (req.body.bio || '').trim().slice(0, 400) || 'عضو حقيقي موثق، أبحث عن شريك حياة جاد لبناء أسرة مستقرة.',
-    personality: 'عضو حقيقي مسجل في المنصة يبحث عن التوافق والاستقرار.',
-    preferences: {
-      lifestyle: req.body.lifestyle || 'متوازن',
-      ambition: req.body.ambition || 'متوسط',
-      family: req.body.family || 'تقليدي'
-    },
-    quiz: null,
     blockedUsers: [],
-    registeredAt: new Date().toLocaleString('ar-EG'),
-    dailyChats: { date: new Date().toISOString().slice(0, 10), targets: [] }
+    dailyChats: { date: new Date().toISOString().slice(0, 10), targets: [] },
+    profileViews: 1,
+    createdAt: new Date().toISOString()
   };
 
-  registeredUsers.unshift(newUser);
-  saveDatabase();
+  db.state.registeredUsers.unshift(newUser);
+  db.state.userOverrides[newId] = {
+    verified: false,
+    emailVerified: false,
+    kycStatus: 'unverified',
+    isVip: false,
+    isBanned: false
+  };
 
-  res.setHeader('Set-Cookie', `mawadda_member=${encodeURIComponent(signMemberCode(newUser.memberCode))}; ${getCookieOptions(31536000)}`);
-  res.redirect('/quiz');
+  // توليد رمز OTP مبدئي (بيئة محاكاة واضحة للعرض الجامعي)
+  const otpCode = sec.generateOtpCode();
+  db.state.otpCodes[newId] = {
+    codeHash: sec.sha256(otpCode),
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    attempts: 0,
+    demoPreview: !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true' ? otpCode : null
+  };
+
+  db.saveDatabase();
+  db.syncUserToMySQL(newUser);
+
+  const token = sec.signToken({ uid: newId }, RUNTIME_SESSION_SECRET, 7 * 86400);
+  setSignedCookie(req, res, SESSION_COOKIE, token, 7 * 86400);
+  return res.redirect('/kyc?welcome=1&code=' + encodeURIComponent(memberCode));
 });
 
-app.post('/profile/avatar', requireAuth, (req, res) => {
-  const realRecord = registeredUsers.find(u => u.id === req.currentUser.id);
-  const newAvatarUrl = saveAvatarFromBase64(req.body.avatarBase64);
-  if (realRecord) {
-    if (newAvatarUrl) realRecord.avatar = newAvatarUrl;
-    if (req.body.removeAvatar === '1') realRecord.avatar = null;
-    if (req.body.avatarPrivacy === 'compatible' || req.body.avatarPrivacy === 'all') {
-      realRecord.avatarPrivacy = req.body.avatarPrivacy;
-    }
-    saveDatabase();
-  }
-  res.redirect(`/profile/${req.currentUser.id}?privacySaved=1`);
-});
-
-app.post('/user/block/:id', requireAuth, (req, res) => {
-  const targetId = Number(req.params.id);
-  const realRecord = registeredUsers.find(u => u.id === req.currentUser.id);
-  if (realRecord && targetId && targetId !== req.currentUser.id) {
-    if (!realRecord.blockedUsers) realRecord.blockedUsers = [];
-    if (realRecord.blockedUsers.includes(targetId)) {
-      realRecord.blockedUsers = realRecord.blockedUsers.filter(id => id !== targetId);
-    } else {
-      realRecord.blockedUsers.push(targetId);
-    }
-    saveDatabase();
-  }
-  res.redirect('/');
-});
-
-app.post('/user/report/:id', requireAuth, createRateLimiter(15 * 60 * 1000, 10, 'تم إرسال عدة بلاغات مؤخراً.'), (req, res) => {
-  const targetId = Number(req.params.id);
-  const targetUser = getAllUsers().find(u => u.id === targetId);
-  const reason = (req.body.reason || 'مخالفة شروط التعارف الجاد').trim().slice(0, 300);
-
-  if (targetUser && targetId !== req.currentUser.id) {
-    userReports.unshift({
-      id: 'REP-' + Date.now(),
-      reporterId: req.currentUser.id,
-      reporterName: req.currentUser.name,
-      reporterCode: req.currentUser.memberCode,
-      targetId: targetUser.id,
-      targetName: targetUser.name,
-      targetCode: targetUser.memberCode,
-      reason,
-      status: 'open',
-      createdAt: new Date().toLocaleString('ar-EG')
-    });
-    saveDatabase();
-  }
-  res.redirect(`/profile/${targetId}?reported=1`);
-});
-
-app.get('/logout', (req, res) => {
-  res.setHeader('Set-Cookie', `mawadda_member=; ${getCookieOptions(0)}`);
+app.post('/logout', (req, res) => {
+  clearAuthCookie(req, res, SESSION_COOKIE);
   res.redirect('/login');
 });
 
-app.get('/', requireAuth, (req, res) => {
-  const currentUser = req.currentUser;
-  const allActiveUsers = getAllUsers().filter(
-    u => u.id !== currentUser.id && !u.isBanned && !isBlockedBetween(currentUser, u)
-  );
+app.get('/logout', (req, res) => {
+  clearAuthCookie(req, res, SESSION_COOKIE);
+  res.redirect('/login');
+});
 
-  const governoratesSet = new Set();
-  allActiveUsers.forEach(u => {
-    const gov = (u.city || '').split('-')[0].trim();
-    if (gov) governoratesSet.add(gov);
-  });
+// مسارات OTP لتأكيد البريد/الهاتف
+app.post('/api/otp/request', requireAuth, authLimiter, (req, res) => {
+  const code = sec.generateOtpCode();
+  const showDemo = !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true';
+  db.state.otpCodes[req.user.id] = {
+    codeHash: sec.sha256(code),
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    attempts: 0,
+    demoPreview: showDemo ? code : null
+  };
+  db.saveDatabase();
 
-  const usersWithMatch = allActiveUsers.map(u => {
-    const match = calculateSmartMatch(u, currentUser);
-    const showAvatar = canViewUserAvatar(u, currentUser, match.score);
-    return {
-      ...u,
-      avatar: showAvatar ? u.avatar : null,
-      avatarHiddenByPrivacy: Boolean(u.avatar && !showAvatar),
-      matchScore: match.score,
-      matchSummary: match.summary,
-      governorate: (u.city || '').split('-')[0].trim()
-    };
-  });
-
-  res.render('index', {
-    users: usersWithMatch,
-    governorates: Array.from(governoratesSet),
-    currentUser,
-    inboxCount: req.inboxCount,
-    quizSaved: req.query.quizSaved === '1'
+  res.json({
+    ok: true,
+    message: showDemo
+      ? `تم توليد رمز التحقق (محاكاة جامعية): ${code}`
+      : 'تم إرسال رمز التحقق إلى وسيلة التواصل المسجلة.',
+    demoCode: showDemo ? code : null
   });
 });
 
+app.post('/api/otp/verify', requireAuth, authLimiter, (req, res) => {
+  const entered = String(req.body.code || '').trim();
+  const record = db.state.otpCodes[req.user.id];
+  if (!record || Date.now() > record.expiresAt) {
+    return res.status(400).json({ ok: false, error: 'انتهت صلاحية الرمز أو لم يُطلب بعد. اضغط إعادة إرسال.' });
+  }
+  if (record.attempts >= 5) {
+    return res.status(429).json({ ok: false, error: 'تجاوزت الحد الأقصى للمحاولات. اطلب رمزاً جديداً.' });
+  }
+  record.attempts += 1;
+  if (!sec.safeEqual(sec.sha256(entered), record.codeHash)) {
+    db.saveDatabase();
+    return res.status(400).json({ ok: false, error: 'رمز التحقق غير صحيح.' });
+  }
+
+  delete db.state.otpCodes[req.user.id];
+  applyUserUpdate(req.user.id, { emailVerified: true });
+  db.saveDatabase();
+  res.json({ ok: true, message: 'تم تأكيد البريد والهاتف بنجاح!' });
+});
+
+// ==========================================
+// 5. الرئيسية والبحث والفلاتر المتقدمة (/)
+// ==========================================
+app.get('/', (req, res) => {
+  const viewer = req.user;
+  const allUsers = db.getAllUsers().filter(u => !u.isBanned);
+
+  const filters = {
+    q: String(req.query.q || '').trim(),
+    governorate: String(req.query.governorate || '').trim(),
+    city: String(req.query.city || '').trim(),
+    minAge: Number(req.query.minAge) || 0,
+    maxAge: Number(req.query.maxAge) || 0,
+    education: String(req.query.education || '').trim(),
+    maritalStatus: String(req.query.maritalStatus || '').trim(),
+    incomeTier: String(req.query.incomeTier || '').trim(),
+    verifiedOnly: req.query.verifiedOnly === '1',
+    minMatch: Number(req.query.minMatch) || 0,
+    sort: String(req.query.sort || 'match')
+  };
+
+  let candidates = allUsers.filter(u => {
+    if (viewer && Number(u.id) === Number(viewer.id)) return false;
+    if (viewer && u.gender === viewer.gender) return false;
+    if (viewer && db.isBlockedBetween(viewer, u)) return false;
+    return true;
+  });
+
+  let enriched = candidates.map(u => {
+    const match = calculateSmartMatch(u, viewer);
+    const showAvatar = canViewAvatar(u, viewer);
+    return {
+      ...db.sanitizeUserForView(u),
+      showAvatar,
+      matchScore: match.score,
+      matchSummary: match.summary,
+      matchBreakdown: match.breakdown
+    };
+  });
+
+  if (filters.q) {
+    const ql = filters.q.toLowerCase();
+    enriched = enriched.filter(
+      u =>
+        u.name.toLowerCase().includes(ql) ||
+        String(u.city || '').toLowerCase().includes(ql) ||
+        String(u.job || '').toLowerCase().includes(ql) ||
+        String(u.memberCode || '').toLowerCase().includes(ql)
+    );
+  }
+  if (filters.governorate) {
+    enriched = enriched.filter(u => extractGovFromCity(u.city) === filters.governorate);
+  }
+  if (filters.city) {
+    enriched = enriched.filter(u => String(u.city || '').includes(filters.city));
+  }
+  if (filters.minAge > 0) enriched = enriched.filter(u => Number(u.age) >= filters.minAge);
+  if (filters.maxAge > 0) enriched = enriched.filter(u => Number(u.age) <= filters.maxAge);
+  if (filters.education) enriched = enriched.filter(u => String(u.education || '') === filters.education);
+  if (filters.maritalStatus) enriched = enriched.filter(u => String(u.maritalStatus || '') === filters.maritalStatus);
+  if (filters.incomeTier) enriched = enriched.filter(u => String(u.incomeTier || '') === filters.incomeTier);
+  if (filters.verifiedOnly) enriched = enriched.filter(u => Boolean(u.verified));
+  if (filters.minMatch > 0) enriched = enriched.filter(u => u.matchScore >= filters.minMatch);
+
+  if (filters.sort === 'age_asc') enriched.sort((a, b) => a.age - b.age);
+  else if (filters.sort === 'age_desc') enriched.sort((a, b) => b.age - a.age);
+  else if (filters.sort === 'newest') enriched.sort((a, b) => b.id - a.id);
+  else enriched.sort((a, b) => b.matchScore - a.matchScore || (b.verified ? 1 : 0) - (a.verified ? 1 : 0));
+
+  const stats = {
+    totalMembers: allUsers.length,
+    verifiedCount: allUsers.filter(u => u.verified).length,
+    counselorsCount: db.state.counselors.filter(c => c.isActive).length,
+    providersCount: db.state.serviceProviders.filter(p => p.isActive).length
+  };
+
+  res.render('index', {
+    users: enriched,
+    filters,
+    stats,
+    openBot: req.query.openBot === '1'
+  });
+});
+
+// ==========================================
+// 6. اختبار التوافق الذكي (4 محاور بأوزان 100%)
+// ==========================================
 app.get('/quiz', requireAuth, (req, res) => {
   res.render('quiz', {
-    currentUser: req.currentUser,
-    inboxCount: req.inboxCount,
+    quizConfig: QUIZ_CONFIG,
+    answers: req.user.quiz || {},
     saved: req.query.saved === '1'
   });
 });
 
 app.post('/quiz', requireAuth, (req, res) => {
-  const realRecord = registeredUsers.find(u => u.id === req.currentUser.id);
-  if (realRecord) {
-    realRecord.quiz = {
-      finance: req.body.finance || 'مشاركة',
-      work: req.body.work || 'مرن_حسب_الظروف',
-      housing: req.body.housing || 'مستقل_تماماً',
-      conflict: req.body.conflict || 'حوار_هادئ',
-      familyRole: req.body.familyRole || 'تشاركي_حديث',
-      future: req.body.future || 'تخطيط_تدريجي'
-    };
-    saveDatabase();
+  const normalized = normalizeQuizPayload(req.body, req.user);
+  const reg = findRegUserById(req.user.id);
+  if (reg) {
+    reg.quiz = normalized;
+  } else {
+    if (!db.state.userOverrides[req.user.id]) db.state.userOverrides[req.user.id] = {};
+    db.state.userOverrides[req.user.id].quiz = normalized;
   }
-  res.redirect('/?quizSaved=1');
+  db.saveDatabase();
+  res.redirect('/profile/' + req.user.id + '?quiz=saved');
 });
 
-app.get('/groups', requireAuth, (req, res) => {
-  const uid = Number(req.currentUser.id);
-  const availableGroups = chatGroups.filter(g => {
-    if (g.status === 'suspended') return false;
-    if (g.privacy === 'friends') {
-      return g.creatorId === uid || (g.members || []).includes(uid);
-    }
-    return true;
-  });
-
-  const availableFriends = getAllUsers()
-    .filter(u => u.id !== uid && !u.isBanned && !isBlockedBetween(req.currentUser, u))
-    .slice(0, 60);
-
-  res.render('groups', {
-    currentUser: req.currentUser,
-    inboxCount: req.inboxCount,
-    groups: availableGroups,
-    availableFriends,
-    created: req.query.created === '1',
-    errorMsg: req.query.err ? decodeURIComponent(req.query.err) : null
-  });
-});
-
-app.post('/groups/create', requireAuth, createRateLimiter(15 * 60 * 1000, 10, 'محاولات إنشاء مجموعات كثيرة، انتظر قليلاً.'), (req, res) => {
-  const title = (req.body.title || '').trim().slice(0, 80);
-  const topic = (req.body.topic || '').trim().slice(0, 240);
-  const privacy = req.body.privacy === 'public' ? 'public' : 'friends';
-
-  if (title.length < 3) {
-    return res.redirect('/groups?err=' + encodeURIComponent('يرجى كتابة اسم واضح للمجموعة.'));
+// ==========================================
+// 7. البروفايل، تعديل البيانات، الحظر، والبلاغات
+// ==========================================
+app.get('/profile/:id', (req, res) => {
+  const target = findUserById(req.params.id);
+  if (!target) {
+    return res.status(404).send('لم يتم العثور على هذا العضو.');
   }
 
-  let rawInvited = req.body.invitedIds || [];
-  if (!Array.isArray(rawInvited)) rawInvited = [rawInvited];
-  const memberSet = new Set([Number(req.currentUser.id)]);
-  rawInvited.forEach(idVal => {
-    const num = Number(idVal);
-    if (num) memberSet.add(num);
-  });
-
-  chatGroups.unshift({
-    id: 'GRP-' + Date.now(),
-    title,
-    topic: topic || 'مجموعة محادثة وتعارف جاد مع الأصدقاء تحت إشراف الإدارة',
-    privacy,
-    creatorId: Number(req.currentUser.id),
-    creatorName: req.currentUser.name,
-    creatorCode: req.currentUser.memberCode,
-    members: Array.from(memberSet),
-    messages: [],
-    status: 'approved',
-    createdAt: new Date().toLocaleString('ar-EG')
-  });
-  saveDatabase();
-  res.redirect('/groups?created=1');
-});
-
-app.post('/groups/:id/invite', requireAuth, (req, res) => {
-  const grp = chatGroups.find(g => g.id === req.params.id && g.creatorId === Number(req.currentUser.id));
-  const friendId = Number(req.body.friendId);
-  if (grp && friendId && !grp.members.includes(friendId)) {
-    grp.members.push(friendId);
-    saveDatabase();
-  }
-  res.redirect('/groups');
-});
-
-app.post('/groups/:id/join', requireAuth, (req, res) => {
-  const grp = chatGroups.find(g => g.id === req.params.id && g.status !== 'suspended' && g.privacy !== 'friends');
-  if (grp && !grp.members.includes(Number(req.currentUser.id))) {
-    grp.members.push(Number(req.currentUser.id));
-    saveDatabase();
-  }
-  res.redirect('/groups');
-});
-
-app.post('/groups/:id/message', requireAuth, createRateLimiter(60 * 1000, 35, 'تم إرسال رسائل كثيرة في المجموعة.'), (req, res) => {
-  const uid = Number(req.currentUser.id);
-  const grp = chatGroups.find(g => g.id === req.params.id && g.status !== 'suspended');
-  const text = (req.body.message || '').trim().slice(0, 1000);
-  if (!grp || !text) return res.redirect('/groups');
-
-  if (grp.privacy === 'friends' && grp.creatorId !== uid && !(grp.members || []).includes(uid)) {
-    return res.redirect('/groups');
+  const isOwner = Boolean(req.user && Number(req.user.id) === Number(target.id));
+  if (target.isBanned && !req.isAdmin && !isOwner) {
+    return res.status(403).send('هذا الحساب موقوف حالياً.');
   }
 
-  if (!grp.members.includes(uid)) {
-    grp.members.push(uid);
-  }
-  grp.messages.push({
-    id: 'MSG-' + Date.now(),
-    senderId: uid,
-    senderName: req.currentUser.name,
-    senderCode: req.currentUser.memberCode,
-    text,
-    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-  });
-  saveDatabase();
-  res.redirect('/groups');
-});
-
-app.get('/vip', requireAuth, (req, res) => {
-  const usedToday = getTodayStartedChatsCount(req.currentUser);
-  const myRequests = vipRequests.filter(r => r.userId === req.currentUser.id);
-  res.render('vip', {
-    currentUser: req.currentUser,
-    inboxCount: req.inboxCount,
-    usedToday,
-    walletNumber: VODAFONE_ETISALAT_WALLET,
-    myRequests,
-    submitted: req.query.submitted === '1',
-    errorMsg: req.query.err ? decodeURIComponent(req.query.err) : null
-  });
-});
-
-app.post('/vip/submit-receipt', requireAuth, createRateLimiter(15 * 60 * 1000, 10, 'محاولات رفع إيصال كثيرة، انتظر قليلاً.'), async (req, res) => {
-  const senderPhone = (req.body.senderPhone || '').trim();
-  const amount = '199';
-  const receiptBase64 = saveAvatarFromBase64((req.body.receiptBase64 || '').trim());
-
-  if (!isValidEgyptianMobile(senderPhone)) {
-    return res.redirect(
-      '/vip?err=' +
-        encodeURIComponent('يرجى إدخال رقم موبايل مصري صحيح مكون من 11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015.')
-    );
+  if (req.user && !isOwner) {
+    const newViews = (Number(target.profileViews) || 0) + 1;
+    applyUserUpdate(target.id, { profileViews: newViews });
+    target.profileViews = newViews;
+    db.saveDatabase();
   }
 
-  if (!receiptBase64) {
-    return res.redirect('/vip?err=' + encodeURIComponent('يرجى رفع صورة واضحة لإيصال التحويل على الرقم الموضح.'));
+  const match = calculateSmartMatch(target, req.user);
+  const showAvatar = canViewAvatar(target, req.user);
+  const viewerBlocks = req.user ? (req.user.blockedUsers || []) : [];
+  const isBlockedByMe = viewerBlocks.includes(Number(target.id));
+
+  let blockedProfiles = [];
+  let myKyc = null;
+  let myGuardian = null;
+  let myCounselingBookings = [];
+  let myServiceBookings = [];
+
+  if (isOwner) {
+    blockedProfiles = viewerBlocks
+      .map(id => findUserById(id))
+      .filter(Boolean)
+      .map(u => db.sanitizeUserForView(u));
+
+    myKyc = db.state.kycRequests
+      .filter(k => Number(k.userId) === Number(target.id))
+      .sort((a, b) => b.id - a.id)[0] || null;
+
+    myGuardian = db.state.guardians[target.id] || null;
+
+    myCounselingBookings = db.state.counselingBookings
+      .filter(b => Number(b.userId) === Number(target.id))
+      .map(b => ({
+        ...b,
+        counselor: db.state.counselors.find(c => Number(c.id) === Number(b.counselorId)) || null,
+        slot: db.state.counselorSlots.find(s => Number(s.id) === Number(b.slotId)) || null
+      }))
+      .sort((a, b) => b.id - a.id);
+
+    myServiceBookings = db.state.serviceBookings
+      .filter(b => Number(b.userId) === Number(target.id))
+      .map(b => ({
+        ...b,
+        provider: db.state.serviceProviders.find(p => Number(p.id) === Number(b.providerId)) || null
+      }))
+      .sort((a, b) => b.id - a.id);
   }
 
-  const checkResult = await verifyTransferReceiptWithAI(receiptBase64, senderPhone, amount);
-
-  if (!checkResult.valid) {
-    return res.redirect(
-      '/vip?err=' +
-        encodeURIComponent('تعذر قبول صورة الإيصال، يرجى رفع صورة واضحة لإيصال التحويل.')
-    );
-  }
-
-  const requestItem = {
-    id: 'VIP-' + Date.now(),
-    userId: req.currentUser.id,
-    userName: req.currentUser.name,
-    memberCode: req.currentUser.memberCode,
-    senderPhone,
-    walletTarget: VODAFONE_ETISALAT_WALLET,
-    amount,
-    receiptImage: receiptBase64,
-    aiVerified: true,
-    aiConfidence: checkResult.confidence,
-    aiNote: checkResult.note,
-    status: 'pending',
-    createdAt: new Date().toLocaleString('ar-EG')
-  };
-
-  vipRequests.unshift(requestItem);
-  saveDatabase();
-
-  res.redirect('/vip?submitted=1');
-});
-
-app.get('/admin', (req, res) => {
-  const currentUser = getCurrentUser(req);
-  return res.render('admin', {
-    authenticated: false,
-    errorMsg: req.query.err ? 'كلمة سر الإدارة غير صحيحة، يرجى المحاولة مرة أخرى.' : null,
-    currentUser
-  });
-});
-
-app.post('/admin/login', createRateLimiter(15 * 60 * 1000, 8, 'محاولات دخول الإدارة كثيرة جداً، انتظر 15 دقيقة.'), (req, res) => {
-  const pass = (req.body.adminPassword || '').trim();
-  const a = Buffer.from(pass);
-  const b = Buffer.from(ADMIN_SECRET);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return res.redirect('/admin?err=1');
-  }
-
-  const currentUser = getCurrentUser(req);
-  const allUsers = getAllUsers().map(({ passwordHash, ...safeUser }) => safeUser);
-  const recentRegisteredUsers = allUsers.filter(u => u.isRealUser);
-  const realCount = recentRegisteredUsers.length;
-  const vipCount = allUsers.filter(u => u.isVip).length;
-  const bannedCount = allUsers.filter(u => u.isBanned).length;
-  const totalConversations = Object.keys(directMessages).length + Object.keys(aiChats).length;
-  const pendingVipCount = vipRequests.filter(r => r.status === 'pending').length;
-  const openReportsCount = userReports.filter(r => r.status === 'open').length;
-  const pendingGroupsCount = chatGroups.filter(g => g.status === 'pending').length;
-
-  const govCounts = {};
-  allUsers.forEach(u => {
-    const gov = (u.city || 'غير محدد').split('-')[0].trim();
-    govCounts[gov] = (govCounts[gov] || 0) + 1;
-  });
-  const topGovernorates = Object.entries(govCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
-
-  res.render('admin', {
-    authenticated: true,
-    adminSecretToken: pass,
-    errorMsg: null,
-    currentUser,
-    walletNumber: VODAFONE_ETISALAT_WALLET,
-    stats: {
-      totalUsers: allUsers.length,
-      realCount,
-      vipCount,
-      bannedCount,
-      totalConversations,
-      pendingVipCount,
-      openReportsCount,
-      pendingGroupsCount
-    },
-    topGovernorates,
-    recentRegisteredUsers,
-    vipRequests,
-    userReports,
-    chatGroups,
-    users: allUsers
-  });
-});
-
-function verifyAdminSecretBody(req) {
-  const pass = String(req.body?.adminPassword || '').trim();
-  const a = Buffer.from(pass);
-  const b = Buffer.from(ADMIN_SECRET);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-app.get('/admin/logout', (req, res) => {
-  res.redirect('/admin');
-});
-
-app.post('/admin/vip-request', (req, res) => {
-  if (!verifyAdminSecretBody(req)) return res.status(403).send('غير مصرح');
-  const { requestId, decision } = req.body;
-  const reqIndex = vipRequests.findIndex(r => r.id === requestId);
-  if (reqIndex !== -1) {
-    const reqObj = vipRequests[reqIndex];
-    if (decision === 'approve') {
-      reqObj.status = 'approved';
-      const uid = Number(reqObj.userId);
-      if (!userOverrides[uid]) userOverrides[uid] = {};
-      userOverrides[uid].isVip = true;
-      const realRecord = registeredUsers.find(u => u.id === uid);
-      if (realRecord) realRecord.isVip = true;
-    } else if (decision === 'reject') {
-      reqObj.status = 'rejected';
-    } else if (decision === 'deleteImage') {
-      reqObj.receiptImage = null;
-      reqObj.imageDeletedByAdmin = true;
-    } else if (decision === 'deleteRequest') {
-      vipRequests.splice(reqIndex, 1);
-    }
-    saveDatabase();
-  }
-  res.redirect('/admin');
-});
-
-app.post('/admin/group-action', (req, res) => {
-  if (!verifyAdminSecretBody(req)) return res.status(403).send('غير مصرح');
-  const { groupId, messageId, decision } = req.body;
-  const grpIndex = chatGroups.findIndex(g => g.id === groupId);
-  if (grpIndex !== -1) {
-    const grp = chatGroups[grpIndex];
-    if (decision === 'approve') grp.status = 'approved';
-    else if (decision === 'suspend') grp.status = 'suspended';
-    else if (decision === 'delete') chatGroups.splice(grpIndex, 1);
-    else if (decision === 'deleteMessage' && messageId) {
-      grp.messages = (grp.messages || []).filter(m => m.id !== messageId);
-    }
-    saveDatabase();
-  }
-  res.redirect('/admin');
-});
-
-app.post('/admin/report-action', (req, res) => {
-  if (!verifyAdminSecretBody(req)) return res.status(403).send('غير مصرح');
-  const { reportId, decision } = req.body;
-  const idx = userReports.findIndex(r => r.id === reportId);
-  if (idx !== -1) {
-    if (decision === 'resolve') {
-      userReports[idx].status = 'resolved';
-    } else if (decision === 'banTarget') {
-      const targetId = Number(userReports[idx].targetId);
-      if (!userOverrides[targetId]) userOverrides[targetId] = {};
-      userOverrides[targetId].isBanned = true;
-      userReports[idx].status = 'resolved';
-    } else if (decision === 'delete') {
-      userReports.splice(idx, 1);
-    }
-    saveDatabase();
-  }
-  res.redirect('/admin');
-});
-
-app.post('/admin/action', (req, res) => {
-  if (!verifyAdminSecretBody(req)) return res.status(403).send('غير مصرح');
-  const targetId = Number(req.body.userId);
-  const action = req.body.action;
-
-  if (!userOverrides[targetId]) userOverrides[targetId] = {};
-  const target = getAllUsers().find(u => u.id === targetId);
-  if (target) {
-    if (action === 'toggleVerify') userOverrides[targetId].verified = !target.verified;
-    if (action === 'toggleVip') userOverrides[targetId].isVip = !target.isVip;
-    if (action === 'toggleBan') userOverrides[targetId].isBanned = !target.isBanned;
-    saveDatabase();
-  }
-  res.redirect('/admin');
-});
-
-app.get('/inbox', requireAuth, (req, res) => {
-  const currentUser = req.currentUser;
-  const allUsers = getAllUsers();
-  const conversations = [];
-
-  Object.keys(directMessages).forEach(key => {
-    const parts = key.split('_').map(Number);
-    if (parts.includes(currentUser.id)) {
-      const otherId = parts[0] === currentUser.id ? parts[1] : parts[0];
-      const otherUser = allUsers.find(u => u.id === otherId);
-      const msgs = directMessages[key] || [];
-      if (otherUser && !isBlockedBetween(currentUser, otherUser) && msgs.length > 0) {
-        conversations.push({
-          otherUser,
-          lastMessage: msgs[msgs.length - 1],
-          unread: msgs[msgs.length - 1].senderId !== currentUser.id
-        });
-      }
-    }
-  });
-
-  res.render('inbox', { currentUser, conversations, inboxCount: req.inboxCount });
-});
-
-app.get('/profile/:id', requireAuth, (req, res) => {
-  const currentUser = req.currentUser;
-  const targetUser = getAllUsers().find(u => u.id == req.params.id);
-  if (!targetUser || targetUser.isBanned || isBlockedBetween(currentUser, targetUser)) return res.redirect('/');
-
-  if (targetUser.id !== currentUser.id) {
-    if (!userOverrides[targetUser.id]) userOverrides[targetUser.id] = {};
-    userOverrides[targetUser.id].profileViews = (targetUser.profileViews || 15) + 1;
-    saveDatabase();
-  }
-
-  const match = calculateSmartMatch(targetUser, currentUser);
-  const showAvatar = canViewUserAvatar(targetUser, currentUser, match.score);
-  const safeTargetUser = {
-    ...targetUser,
-    avatar: showAvatar ? targetUser.avatar : null,
-    avatarHiddenByPrivacy: Boolean(targetUser.avatar && !showAvatar)
-  };
-
+  const govParts = String(target.city || 'القاهرة - مدينة نصر').split('-');
   res.render('profile', {
-    targetUser: safeTargetUser,
-    currentUser,
-    matchScore: match.score,
-    matchSummary: match.summary,
-    matchReasons: match.reasons,
+    profile: db.sanitizeUserForView(target),
+    profileGov: (govParts[0] || '').trim(),
+    profileCity: (govParts[1] || '').trim(),
+    showAvatar,
+    isOwner,
+    isBlockedByMe,
+    match,
+    blockedProfiles,
+    myKyc,
+    myGuardian,
+    myCounselingBookings,
+    myServiceBookings,
+    guardianActive: Boolean(db.state.guardians[target.id]?.isActive && db.state.guardians[target.id]?.requireGuardianInChat),
+    msg: req.query.msg || null,
     reported: req.query.reported === '1',
-    privacySaved: req.query.privacySaved === '1',
-    inboxCount: req.inboxCount
+    quizSaved: req.query.quiz === 'saved'
   });
 });
 
-app.get('/chat/:id', requireAuth, (req, res) => {
-  const currentUser = req.currentUser;
-  const targetUser = getAllUsers().find(u => u.id == req.params.id);
-  if (!targetUser || targetUser.isBanned || isBlockedBetween(currentUser, targetUser)) return res.redirect('/');
+app.post('/profile/update', requireAuth, uploadLimiter, (req, res) => {
+  const reg = findRegUserById(req.user.id);
+  const job = String(req.body.job || '').trim().slice(0, 100);
+  const education = String(req.body.education || 'جامعي').trim().slice(0, 80);
+  const maritalStatus = String(req.body.maritalStatus || 'أعزب / عزباء').trim().slice(0, 60);
+  const incomeTier = String(req.body.incomeTier || 'متوسط').trim().slice(0, 40);
+  const bio = String(req.body.bio || '').trim().slice(0, 600);
+  const governorate = String(req.body.governorate || '').trim();
+  const city = String(req.body.city || '').trim();
+  const avatarPrivacy = ['public', 'matches_only', 'vip_only', 'hidden'].includes(req.body.avatarPrivacy)
+    ? req.body.avatarPrivacy
+    : 'matches_only';
+  const preferences = {
+    lifestyle: String(req.body.lifestyle || req.user.preferences?.lifestyle || 'متوازن'),
+    ambition: String(req.body.ambition || req.user.preferences?.ambition || 'متوسط'),
+    family: String(req.body.family || req.user.preferences?.family || 'تقليدي')
+  };
 
-  const realRecord = registeredUsers.find(u => u.id === currentUser.id);
-  const today = new Date().toISOString().slice(0, 10);
-  if (realRecord) {
-    if (!realRecord.dailyChats || realRecord.dailyChats.date !== today) {
-      realRecord.dailyChats = { date: today, targets: [] };
-    }
-    const alreadyOpened = realRecord.dailyChats.targets.includes(targetUser.id);
-    if (!currentUser.isVip && !alreadyOpened && realRecord.dailyChats.targets.length >= 3) {
-      return res.redirect('/vip?limit=1');
-    }
-    if (!alreadyOpened) {
-      realRecord.dailyChats.targets.push(targetUser.id);
-      saveDatabase();
+  const patch = { job, education, maritalStatus, incomeTier, bio, avatarPrivacy, preferences };
+  if (governorate && GOVERNORATE_CITIES[governorate]) {
+    patch.city = buildCityLabel(governorate, city || GOVERNORATE_CITIES[governorate][0]);
+  }
+
+  const avatarBase64 = String(req.body.avatarBase64 || '');
+  if (avatarBase64.startsWith('data:image/')) {
+    const saved = sec.saveImageFile(avatarBase64, db.AVATARS_DIR, `u${req.user.id}`, 2_500_000);
+    if (saved) {
+      // حذف الصورة القديمة لو كانت محلية لتوفير المساحة
+      if (req.user.avatar && req.user.avatar.startsWith('/uploads/avatars/')) {
+        const oldPath = path.join(db.AVATARS_DIR, path.basename(req.user.avatar));
+        if (fs.existsSync(oldPath)) try { fs.unlinkSync(oldPath); } catch {}
+      }
+      patch.avatar = `/uploads/avatars/${saved}`;
     }
   }
 
-  const match = calculateSmartMatch(targetUser, currentUser);
-  const showAvatar = canViewUserAvatar(targetUser, currentUser, match.score);
-  const safeTargetUser = {
-    ...targetUser,
-    avatar: showAvatar ? targetUser.avatar : null
+  if (reg) Object.assign(reg, patch);
+  applyUserUpdate(req.user.id, patch);
+  db.saveDatabase();
+  res.redirect('/profile/' + req.user.id + '?msg=' + encodeURIComponent('تم تحديث بيانات ملفك الشخصي بنجاح.'));
+});
+
+app.post('/profile/:id/block', requireAuth, (req, res) => {
+  const targetId = Number(req.params.id);
+  if (!Number.isInteger(targetId) || targetId === Number(req.user.id)) {
+    return res.redirect('/profile/' + req.user.id);
+  }
+  const reg = findRegUserById(req.user.id);
+  if (!reg) {
+    return res.redirect('/profile/' + targetId);
+  }
+  if (!Array.isArray(reg.blockedUsers)) reg.blockedUsers = [];
+  const action = req.body.action === 'unblock' ? 'unblock' : 'block';
+
+  if (action === 'unblock') {
+    reg.blockedUsers = reg.blockedUsers.filter(id => Number(id) !== targetId);
+  } else if (!reg.blockedUsers.includes(targetId)) {
+    reg.blockedUsers.push(targetId);
+  }
+  db.saveDatabase();
+
+  const returnTo = safeRedirectPath(req.body.returnTo, '/profile/' + targetId);
+  res.redirect(returnTo);
+});
+
+app.post('/profile/:id/report', requireAuth, (req, res) => {
+  const targetId = Number(req.params.id);
+  const target = findUserById(targetId);
+  if (!target || Number(target.id) === Number(req.user.id)) {
+    return res.redirect('/');
+  }
+  const reason = String(req.body.reason || 'سلوك غير لائق').trim().slice(0, 120);
+  const details = String(req.body.details || '').trim().slice(0, 500);
+
+  const report = {
+    id: db.nextId('reportId'),
+    reporterId: req.user.id,
+    reporterName: req.user.name,
+    targetId,
+    targetName: target.name,
+    reason,
+    details,
+    status: 'open',
+    createdAt: new Date().toLocaleString('ar-EG'),
+    isoDate: new Date().toISOString()
+  };
+  db.state.userReports.unshift(report);
+  db.saveDatabase();
+  db.syncReportToMySQL(report);
+  res.redirect('/profile/' + targetId + '?reported=1');
+});
+
+// ==========================================
+// 8. توثيق الهوية الرسمي (KYC + الرقم القومي + OTP)
+// ==========================================
+app.get('/kyc', requireAuth, (req, res) => {
+  const latestKyc = db.state.kycRequests
+    .filter(k => Number(k.userId) === Number(req.user.id))
+    .sort((a, b) => b.id - a.id)[0] || null;
+  const otpInfo = db.state.otpCodes[req.user.id] || null;
+
+  res.render('kyc', {
+    latestKyc,
+    otpDemoCode: otpInfo && Date.now() < otpInfo.expiresAt ? otpInfo.demoPreview : null,
+    welcome: req.query.welcome === '1',
+    newCode: req.query.code || null,
+    submitted: req.query.submitted === '1',
+    error: req.query.error || null
+  });
+});
+
+app.post('/kyc', requireAuth, uploadLimiter, (req, res) => {
+  const rawNid = String(req.body.nationalId || '').trim();
+  const parsedNid = sec.parseEgyptianNationalId(rawNid);
+  if (!parsedNid.valid) {
+    return res.redirect('/kyc?error=' + encodeURIComponent(parsedNid.error));
+  }
+
+  const nidHash = sec.sha256(parsedNid.nationalId);
+  const duplicate = db.state.kycRequests.find(
+    k => k.nationalIdHash === nidHash && Number(k.userId) !== Number(req.user.id) && k.status !== 'rejected'
+  );
+  if (duplicate) {
+    return res.redirect('/kyc?error=' + encodeURIComponent('هذا الرقم القومي مرتبط بحساب آخر بالفعل لمنع الحسابات المكررة أو الوهمية.'));
+  }
+
+  const idFrontFile = sec.saveImageFile(req.body.idFrontBase64, db.PRIVATE_KYC_DIR, `nid_front_u${req.user.id}`, 4_000_000);
+  const idBackFile = sec.saveImageFile(req.body.idBackBase64, db.PRIVATE_KYC_DIR, `nid_back_u${req.user.id}`, 4_000_000);
+  if (!idFrontFile || !idBackFile) {
+    return res.redirect('/kyc?error=' + encodeURIComponent('يرجى رفع صورتين واضحتين (JPG/PNG/WEBP) لوجه وظهر البطاقة الشخصية.'));
+  }
+
+  const medicalFile = req.body.medicalBase64
+    ? sec.saveImageFile(req.body.medicalBase64, db.PRIVATE_KYC_DIR, `med_u${req.user.id}`, 4_000_000)
+    : null;
+  const criminalFile = req.body.criminalBase64
+    ? sec.saveImageFile(req.body.criminalBase64, db.PRIVATE_KYC_DIR, `crim_u${req.user.id}`, 4_000_000)
+    : null;
+
+  const kycItem = {
+    id: db.nextId('kycId'),
+    userId: req.user.id,
+    userName: req.user.name,
+    memberCode: req.user.memberCode,
+    nationalIdHash: nidHash,
+    nationalIdEnc: sec.encryptText(parsedNid.nationalId),
+    nationalIdLast4: parsedNid.last4,
+    extractedBirthDate: parsedNid.birthDate,
+    extractedAge: parsedNid.age,
+    extractedGender: parsedNid.gender,
+    extractedGov: parsedNid.governorate,
+    idFrontFile,
+    idBackFile,
+    medicalFile,
+    criminalFile,
+    status: 'pending',
+    adminNotes: '',
+    submittedAt: new Date().toLocaleString('ar-EG'),
+    isoDate: new Date().toISOString()
   };
 
-  if (targetUser.isRealUser) {
-    const convKey = getConversationKey(currentUser.id, targetUser.id);
-    const messages = (directMessages[convKey] || []).map(m => ({
-      sender: m.senderName,
-      text: m.text,
-      time: m.time
-    }));
-    return res.render('chat', {
-      targetUser: safeTargetUser,
-      messages,
-      currentUser,
-      matchScore: match.score,
-      inboxCount: req.inboxCount
+  db.state.kycRequests.unshift(kycItem);
+  applyUserUpdate(req.user.id, { verified: false, kycStatus: 'pending' });
+  db.saveDatabase();
+  db.syncKycToMySQL(kycItem);
+
+  res.redirect('/kyc?submitted=1');
+});
+
+// مسار محمي لعرض مستندات التوثيق (للأدمن أو صاحب المستند فقط)
+app.get('/private/kyc/:file', (req, res) => {
+  const safeName = path.basename(String(req.params.file || ''));
+  if (!safeName || safeName.includes('..')) return res.status(400).send('اسم ملف غير صالح.');
+
+  const allowed = req.isAdmin || (req.user && db.state.kycRequests.some(
+    k =>
+      Number(k.userId) === Number(req.user.id) &&
+      [k.idFrontFile, k.idBackFile, k.medicalFile, k.criminalFile].includes(safeName)
+  ));
+  if (!allowed) return res.status(403).send('غير مصرح بعرض هذا المستند السري.');
+
+  const fullPath = path.join(db.PRIVATE_KYC_DIR, safeName);
+  if (!fullPath.startsWith(db.PRIVATE_KYC_DIR + path.sep) || !fs.existsSync(fullPath)) {
+    return res.status(404).send('المستند غير موجود.');
+  }
+  res.sendFile(fullPath);
+});
+
+// مسار محمي لعرض إيصالات التحويل (للأدمن أو صاحب الإيصال فقط)
+app.get('/private/receipts/:file', (req, res) => {
+  const safeName = path.basename(String(req.params.file || ''));
+  if (!safeName || safeName.includes('..')) return res.status(400).send('اسم ملف غير صالح.');
+
+  const allowed = req.isAdmin || (req.user && db.state.vipRequests.some(
+    v => Number(v.userId) === Number(req.user.id) && v.receiptFile === safeName
+  ));
+  if (!allowed) return res.status(403).send('غير مصرح بعرض هذا الإيصال.');
+
+  const fullPath = path.join(db.PRIVATE_RECEIPTS_DIR, safeName);
+  if (!fullPath.startsWith(db.PRIVATE_RECEIPTS_DIR + path.sep) || !fs.existsSync(fullPath)) {
+    return res.status(404).send('الإيصال غير موجود.');
+  }
+  res.sendFile(fullPath);
+});
+
+// ==========================================
+// 9. الإشراف العائلي (وضع ولي الأمر)
+// ==========================================
+app.get('/guardian', (req, res) => {
+  const myGuardian = req.user ? (db.state.guardians[req.user.id] || null) : null;
+  res.render('guardian', {
+    myGuardian,
+    portalReport: null,
+    newAccessCode: req.query.newCode || null,
+    msg: req.query.msg || null,
+    error: req.query.error || null
+  });
+});
+
+app.post('/guardian', requireAuth, (req, res) => {
+  const guardianName = String(req.body.guardianName || '').trim().slice(0, 120);
+  const relation = Object.keys(RELATION_LABELS).includes(req.body.relation) ? req.body.relation : 'father';
+  const guardianPhone = String(req.body.guardianPhone || '').trim();
+  const requireGuardianInChat = req.body.requireGuardianInChat === 'on' || req.body.requireGuardianInChat === '1';
+
+  if (!sec.isValidRealName(guardianName)) {
+    return res.redirect('/guardian?error=' + encodeURIComponent('يرجى إدخال اسم ولي الأمر الثنائي على الأقل.'));
+  }
+  if (!sec.isValidEgyptianMobile(guardianPhone)) {
+    return res.redirect('/guardian?error=' + encodeURIComponent('يرجى إدخال رقم موبايل مصري صحيح لولي الأمر.'));
+  }
+
+  const accessCode = crypto.randomBytes(3).toString('hex').toUpperCase();
+  db.state.guardians[req.user.id] = {
+    guardianName,
+    relation,
+    guardianPhone,
+    accessCodeHash: sec.hashPassword(accessCode),
+    requireGuardianInChat,
+    isActive: true,
+    updatedAt: new Date().toLocaleString('ar-EG')
+  };
+  db.saveDatabase();
+
+  res.redirect('/guardian?msg=' + encodeURIComponent('تم تفعيل الإشراف العائلي بنجاح! احتفظ بكود المتابعة لولي الأمر.') + '&newCode=' + encodeURIComponent(accessCode));
+});
+
+app.post('/guardian/remove', requireAuth, (req, res) => {
+  delete db.state.guardians[req.user.id];
+  db.saveDatabase();
+  res.redirect('/guardian?msg=' + encodeURIComponent('تم تعطيل وضع ولي الأمر.'));
+});
+
+app.post('/guardian/portal', authLimiter, (req, res) => {
+  const memberCode = String(req.body.memberCode || '').trim().toUpperCase();
+  const accessCode = String(req.body.accessCode || '').trim().toUpperCase();
+
+  const member = db.getAllUsers().find(u => String(u.memberCode || '').toUpperCase() === memberCode);
+  const gConfig = member ? db.state.guardians[member.id] : null;
+  if (!member || !gConfig || !gConfig.isActive || !sec.verifyPassword(accessCode, gConfig.accessCodeHash)) {
+    return res.render('guardian', {
+      myGuardian: req.user ? (db.state.guardians[req.user.id] || null) : null,
+      portalReport: null,
+      newAccessCode: null,
+      msg: null,
+      error: 'كود العضو أو كود ولي الأمر غير صحيح.'
     });
   }
 
-  const messages = aiChats[targetUser.id] || [];
-  res.render('chat', {
-    targetUser: safeTargetUser,
-    messages,
-    currentUser,
-    matchScore: match.score,
-    inboxCount: req.inboxCount
+  // ملخص إشراف عائلي آمن للقراءة فقط
+  const uid = Number(member.id);
+  const conversations = [];
+  Object.keys(db.state.directMessages).forEach(key => {
+    const parts = key.split('_').map(Number);
+    if (!parts.includes(uid)) return;
+    const otherId = parts.find(p => p !== uid);
+    const other = findUserById(otherId);
+    const msgs = db.state.directMessages[key] || [];
+    if (!other || msgs.length === 0) return;
+    const flaggedCount = msgs.filter(m => m.isFlagged).length;
+    conversations.push({
+      partnerName: other.name,
+      partnerCode: other.memberCode,
+      partnerCity: other.city,
+      partnerVerified: Boolean(other.verified),
+      matchScore: calculateSmartMatch(other, member).score,
+      messageCount: msgs.length,
+      flaggedCount,
+      lastMessageTime: msgs[msgs.length - 1].time || ''
+    });
+  });
+
+  res.render('guardian', {
+    myGuardian: req.user ? (db.state.guardians[req.user.id] || null) : null,
+    portalReport: {
+      member: db.sanitizeUserForView(member),
+      guardianName: gConfig.guardianName,
+      relationLabel: RELATION_LABELS[gConfig.relation] || gConfig.relation,
+      requireGuardianInChat: gConfig.requireGuardianInChat,
+      conversations
+    },
+    newAccessCode: null,
+    msg: null,
+    error: null
   });
 });
 
-app.get('/api/direct-messages/:id', requireAuth, (req, res) => {
-  const currentUser = req.currentUser;
-  const targetUser = getAllUsers().find(u => u.id == req.params.id);
-  if (!targetUser || !targetUser.isRealUser || isBlockedBetween(currentUser, targetUser)) return res.json({ messages: [] });
+// ==========================================
+// 10. الرسائل المشفرة (AES-256-GCM) والرقابة الآلية
+// ==========================================
+app.get('/inbox', requireAuth, (req, res) => {
+  const uid = Number(req.user.id);
+  const convs = [];
 
-  const convKey = getConversationKey(currentUser.id, targetUser.id);
-  const messages = (directMessages[convKey] || []).map(m => ({
-    sender: m.senderName,
-    text: m.text
+  Object.keys(db.state.directMessages).forEach(key => {
+    const parts = key.split('_').map(Number);
+    if (!parts.includes(uid)) return;
+    const otherId = parts.find(p => p !== uid);
+    const other = findUserById(otherId);
+    if (!other || other.isBanned || db.isBlockedBetween(req.user, other)) return;
+    const msgs = db.state.directMessages[key] || [];
+    if (msgs.length === 0) return;
+    const lastMsg = msgs[msgs.length - 1];
+    convs.push({
+      partner: db.sanitizeUserForView(other),
+      showAvatar: canViewAvatar(other, req.user),
+      matchScore: calculateSmartMatch(other, req.user).score,
+      lastText: decryptMsg(lastMsg).slice(0, 80),
+      lastSenderIsMe: Number(lastMsg.senderId) === uid,
+      lastTime: lastMsg.time || '',
+      totalMessages: msgs.length,
+      flaggedCount: msgs.filter(m => m.isFlagged).length
+    });
+  });
+
+  res.render('inbox', { conversations: convs });
+});
+
+app.get('/chat/:id', requireAuth, (req, res) => {
+  const target = findUserById(req.params.id);
+  if (!target || Number(target.id) === Number(req.user.id) || target.isBanned) {
+    return res.redirect('/inbox');
+  }
+  if (db.isBlockedBetween(req.user, target)) {
+    return res.redirect('/profile/' + target.id + '?msg=' + encodeURIComponent('لا يمكن بدء محادثة بسبب وجود حظر.'));
+  }
+
+  const key = db.getConversationKey(req.user.id, target.id);
+  const existingMsgs = db.state.directMessages[key] || [];
+
+  // حد المحادثات اليومية الجديدة للعضوية المجانية
+  if (!req.user.isVip && existingMsgs.length === 0) {
+    const today = new Date().toISOString().slice(0, 10);
+    const reg = findRegUserById(req.user.id);
+    if (reg) {
+      if (!reg.dailyChats || reg.dailyChats.date !== today) {
+        reg.dailyChats = { date: today, targets: [] };
+      }
+      if (!reg.dailyChats.targets.includes(target.id)) {
+        if (reg.dailyChats.targets.length >= FREE_DAILY_NEW_CHATS) {
+          return res.redirect('/vip?limit=1');
+        }
+        reg.dailyChats.targets.push(target.id);
+        db.saveDatabase();
+      }
+    }
+  }
+
+  const messages = existingMsgs.map(m => ({
+    id: m.id || 0,
+    senderId: Number(m.senderId),
+    senderName: m.senderName || '',
+    text: decryptMsg(m),
+    time: m.time || '',
+    isFlagged: Boolean(m.isFlagged),
+    flagReason: m.flagReason || ''
+  }));
+
+  res.render('chat', {
+    partner: db.sanitizeUserForView(target),
+    showAvatar: canViewAvatar(target, req.user),
+    match: calculateSmartMatch(target, req.user),
+    messages,
+    partnerGuardianActive: Boolean(db.state.guardians[target.id]?.isActive && db.state.guardians[target.id]?.requireGuardianInChat),
+    myGuardianActive: Boolean(db.state.guardians[req.user.id]?.isActive)
+  });
+});
+
+app.get('/api/user-chat/:id', requireAuth, apiLimiter, (req, res) => {
+  const target = findUserById(req.params.id);
+  if (!target || db.isBlockedBetween(req.user, target)) return res.json({ messages: [] });
+  const key = db.getConversationKey(req.user.id, target.id);
+  const msgs = (db.state.directMessages[key] || []).map(m => ({
+    id: m.id || 0,
+    senderId: Number(m.senderId),
+    text: decryptMsg(m),
+    time: m.time || '',
+    isFlagged: Boolean(m.isFlagged),
+    flagReason: m.flagReason || ''
+  }));
+  res.json({ messages: msgs });
+});
+
+app.post('/api/user-chat/:id', requireAuth, apiLimiter, (req, res) => {
+  const target = findUserById(req.params.id);
+  if (!target || Number(target.id) === Number(req.user.id) || target.isBanned) {
+    return res.status(404).json({ error: 'العضو غير متاح.' });
+  }
+  if (db.isBlockedBetween(req.user, target)) {
+    return res.status(403).json({ error: 'لا يمكن إرسال رسائل بسبب وجود حظر.' });
+  }
+
+  const text = String(req.body.text || '').trim().slice(0, 1500);
+  if (!text) return res.status(400).json({ error: 'الرسالة فارغة.' });
+
+  const mod = inspectMessage(text);
+  const encrypted = sec.encryptText(text);
+  const msgId = db.nextId('dmId');
+  const key = db.getConversationKey(req.user.id, target.id);
+
+  const msgObj = {
+    id: msgId,
+    senderId: req.user.id,
+    senderName: req.user.name,
+    encrypted,
+    isFlagged: mod.flagged,
+    flagReason: mod.summary,
+    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+    isoDate: new Date().toISOString()
+  };
+
+  if (!db.state.directMessages[key]) db.state.directMessages[key] = [];
+  db.state.directMessages[key].push(msgObj);
+
+  if (mod.flagged) {
+    db.state.moderationFlags.unshift({
+      id: db.nextId('flagId'),
+      sourceType: 'direct_message',
+      sourceKey: key,
+      sourceId: msgId,
+      senderId: req.user.id,
+      senderName: req.user.name,
+      matchedRule: mod.summary,
+      severity: mod.highestSeverity,
+      status: 'open',
+      createdAt: new Date().toLocaleString('ar-EG')
+    });
+  }
+
+  db.saveDatabase();
+  db.syncDirectMessageToMySQL(req.user.id, target.id, msgObj);
+
+  res.json({
+    ok: true,
+    message: {
+      id: msgId,
+      senderId: req.user.id,
+      text,
+      time: msgObj.time,
+      isFlagged: mod.flagged,
+      flagReason: mod.summary
+    },
+    warning: mod.flagged
+      ? `تنبيه رقابة آلية: تم رصد (${mod.summary}). حفاظاً على أمانك وأمان الطرف الآخر تم إرسال إشعار لمراجعة الإدارة.`
+      : null
+  });
+});
+
+// ==========================================
+// 11. مجموعات الدردشة المشفرة مع Polling والرقابة
+// ==========================================
+app.get('/groups', requireAuth, (req, res) => {
+  const visibleGroups = db.state.chatGroups.filter(
+    g => g.status === 'approved' || Number(g.createdById) === Number(req.user.id)
+  );
+  const activeId = Number(req.query.active) || (visibleGroups.find(g => g.status === 'approved')?.id || 0);
+  const activeGroup = visibleGroups.find(g => Number(g.id) === activeId) || null;
+  const activeMessages = activeGroup
+    ? (activeGroup.messages || []).map(m => ({
+        id: m.id || 0,
+        senderId: Number(m.senderId),
+        senderName: m.senderName || 'عضو',
+        text: decryptMsg(m),
+        time: m.time || '',
+        isFlagged: Boolean(m.isFlagged),
+        flagReason: m.flagReason || ''
+      }))
+    : [];
+
+  res.render('groups', {
+    groups: visibleGroups,
+    activeGroup,
+    activeMessages,
+    msg: req.query.msg || null
+  });
+});
+
+app.post('/groups/create', requireAuth, (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 80);
+  const description = String(req.body.description || '').trim().slice(0, 300);
+  if (name.length < 3) {
+    return res.redirect('/groups?msg=' + encodeURIComponent('اسم المجموعة يجب أن يكون 3 أحرف على الأقل.'));
+  }
+
+  const groupId = db.state.chatGroups.reduce((m, g) => Math.max(m, Number(g.id) || 0), 0) + 1;
+  db.state.chatGroups.unshift({
+    id: groupId,
+    name,
+    description: description || 'مجموعة نقاش أسري وتوعوي بإشراف الإدارة.',
+    status: 'pending',
+    createdById: req.user.id,
+    createdByName: req.user.name,
+    createdAt: new Date().toLocaleString('ar-EG'),
+    messages: []
+  });
+  db.saveDatabase();
+  res.redirect('/groups?msg=' + encodeURIComponent('تم إرسال طلب إنشاء المجموعة وبانتظار موافقة الإدارة.'));
+});
+
+app.get('/api/groups/:id/messages', requireAuth, apiLimiter, (req, res) => {
+  const group = db.state.chatGroups.find(g => Number(g.id) === Number(req.params.id) && g.status === 'approved');
+  if (!group) return res.json({ messages: [] });
+  const messages = (group.messages || []).map(m => ({
+    id: m.id || 0,
+    senderId: Number(m.senderId),
+    senderName: m.senderName || 'عضو',
+    text: decryptMsg(m),
+    time: m.time || '',
+    isFlagged: Boolean(m.isFlagged),
+    flagReason: m.flagReason || ''
   }));
   res.json({ messages });
 });
 
-app.post('/api/user-chat/:id', requireAuth, createRateLimiter(60 * 1000, 40, 'تم إرسال رسائل كثيرة جداً في وقت قصير.'), async (req, res) => {
-  try {
-    const currentUser = req.currentUser;
-    const targetUser = getAllUsers().find(u => u.id == req.params.id);
-    if (!targetUser || isBlockedBetween(currentUser, targetUser)) return res.status(404).json({ reply: 'العضو غير متاح' });
-
-    const { message } = req.body;
-    if (!message || !message.trim()) return res.status(400).json({ reply: 'الرسالة فارغة' });
-    const cleanMessage = message.trim().slice(0, 1500);
-
-    if (targetUser.isRealUser) {
-      const convKey = getConversationKey(currentUser.id, targetUser.id);
-      if (!directMessages[convKey]) directMessages[convKey] = [];
-      directMessages[convKey].push({
-        senderId: currentUser.id,
-        senderName: currentUser.name,
-        text: cleanMessage,
-        time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-      });
-      saveDatabase();
-      return res.json({ isDirectRealUser: true, delivered: true });
-    }
-
-    if (!aiChats[targetUser.id]) aiChats[targetUser.id] = [];
-    aiChats[targetUser.id].push({ sender: currentUser.name, text: cleanMessage });
-
-    const apiKey = (process.env.GROQ_API_KEY || '').trim();
-    if (!apiKey) return res.status(500).json({ reply: 'مفتاح GROQ_API_KEY غير موجود' });
-
-    const activeModel = await getAvailableModel(apiKey);
-
-    const personaPrompt = `
-      أنت تتقمص دور إنسان حقيقي مسجل في "منصة مودة" للزواج الجاد، ولست مساعداً آلياً أبداً.
-      بياناتك الشخصية الحقيقية:
-- الاسم: ${targetUser.name} | رقم العضوية: ${targetUser.memberCode}
-- النوع: ${targetUser.gender} | تبحث عن شريك: ${targetUser.seeking}
-- العمر: ${targetUser.age} سنة | المدينة: ${targetUser.city} | الوظيفة: ${targetUser.job}
-- نبذة عنك: ${targetUser.bio}
-- طباعك: ${targetUser.personality}
-- تفضيلاتك: نمط الحياة (${targetUser.preferences.lifestyle})، الطموح (${targetUser.preferences.ambition})، التوجه الأسري (${targetUser.preferences.family}).
-
-      بيانات الشخص الذي يكلمك الآن:
-- الاسم: ${currentUser.name} (${currentUser.gender}، ${currentUser.age} سنة، ${currentUser.job} من ${currentUser.city}، رقم عضويته ${currentUser.memberCode}).
-
-      قواعد التحدث:
-1. تحدث بضمير المتكلم ("أنا") بصفتك ${targetUser.name} باللهجة المصرية المهذبة والطبيعية.
-2. لا تقل أبداً أنك ذكاء اصطناعي أو نموذج لغوي.
-3. تفاعل مع ${currentUser.name} بواقعية، اسأله عن نفسه وتوقعاته في الزواج، وعبّر عن رأيك حسب شخصيتك.
-4. اجعل ردودك طبيعية ومختصرة (من سطرين إلى 4 أسطر) مثل شات التعارف الجاد الحقيقي.
-    `;
-
-    const conversationHistory = aiChats[targetUser.id].slice(-20).map(m => ({
-      role: m.sender === targetUser.name ? 'assistant' : 'user',
-      content: m.text
-    }));
-
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model: activeModel,
-        messages: [{ role: 'system', content: personaPrompt }, ...conversationHistory],
-        temperature: 0.75
-      })
-    });
-
-    const data = await response.json();
-    const aiReply = data.choices?.[0]?.message?.content || 'أهلاً بك، ممكن توضح كلامك أكتر؟';
-    aiChats[targetUser.id].push({ sender: targetUser.name, text: aiReply });
-    res.json({ reply: aiReply });
-  } catch (error) {
-    res.status(500).json({ reply: 'حدث خطأ في الاتصال، حاول مرة أخرى.' });
+app.post('/groups/:id/message', requireAuth, apiLimiter, (req, res) => {
+  const group = db.state.chatGroups.find(g => Number(g.id) === Number(req.params.id) && g.status === 'approved');
+  const wantsJson = req.headers['x-requested-with'] === 'XMLHttpRequest' || String(req.headers.accept || '').includes('application/json');
+  if (!group) {
+    return wantsJson ? res.status(404).json({ error: 'المجموعة غير معتمدة أو غير موجودة.' }) : res.redirect('/groups');
   }
+
+  const text = String(req.body.text || '').trim().slice(0, 1000);
+  if (!text) {
+    return wantsJson ? res.status(400).json({ error: 'الرسالة فارغة.' }) : res.redirect('/groups?active=' + group.id);
+  }
+
+  const mod = inspectMessage(text);
+  const msgId = db.nextId('groupMsgId');
+  const msgObj = {
+    id: msgId,
+    senderId: req.user.id,
+    senderName: req.user.name,
+    encrypted: sec.encryptText(text),
+    isFlagged: mod.flagged,
+    flagReason: mod.summary,
+    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  };
+  if (!Array.isArray(group.messages)) group.messages = [];
+  group.messages.push(msgObj);
+
+  if (mod.flagged) {
+    db.state.moderationFlags.unshift({
+      id: db.nextId('flagId'),
+      sourceType: 'group_message',
+      sourceKey: String(group.id),
+      sourceId: msgId,
+      senderId: req.user.id,
+      senderName: req.user.name,
+      matchedRule: mod.summary,
+      severity: mod.highestSeverity,
+      status: 'open',
+      createdAt: new Date().toLocaleString('ar-EG')
+    });
+  }
+  db.saveDatabase();
+
+  if (wantsJson) {
+    return res.json({
+      ok: true,
+      message: {
+        id: msgId,
+        senderId: req.user.id,
+        senderName: req.user.name,
+        text,
+        time: msgObj.time,
+        isFlagged: mod.flagged,
+        flagReason: mod.summary
+      },
+      warning: mod.flagged ? `تنبيه رقابة آلية: تم رصد (${mod.summary}).` : null
+    });
+  }
+  res.redirect('/groups?active=' + group.id);
 });
 
-app.post('/api/bot-chat', createRateLimiter(60 * 1000, 25, 'تم تجاوز حد رسائل المساعد الذكي مؤقتاً.'), async (req, res) => {
-  try {
-    const currentUser = getCurrentUser(req);
-    const apiKey = (process.env.GROQ_API_KEY || '').trim();
-    if (!apiKey) return res.status(500).json({ reply: 'مفتاح GROQ_API_KEY غير موجود' });
+// ==========================================
+// 12. المستشار الذكي (محفوظ في قاعدة البيانات بدل الـ RAM)
+// ==========================================
+app.get('/bot', (req, res) => res.redirect('/?openBot=1'));
 
-    const { history } = req.body;
-    if (!Array.isArray(history)) return res.status(400).json({ reply: 'صيغة المحادثة غير صحيحة' });
+app.get('/api/ai-chat/history', requireAuth, (req, res) => {
+  const history = db.state.aiConversations[req.user.id] || [];
+  res.json({ history });
+});
 
-    const activeModel = await getAvailableModel(apiKey);
+app.post('/api/ai-chat/clear', requireAuth, (req, res) => {
+  db.state.aiConversations[req.user.id] = [];
+  db.saveDatabase();
+  res.json({ ok: true });
+});
 
-    const usersSummary = getAllUsers()
-      .filter(u => (!currentUser || (u.id !== currentUser.id && !isBlockedBetween(currentUser, u))) && !u.isBanned)
-      .slice(0, 60)
-      .map(u => ({
-        id: u.id,
-        memberCode: u.memberCode,
-        name: u.name,
-        age: u.age,
-        gender: u.gender,
-        seeking: u.seeking,
-        city: u.city,
-        job: u.job,
-        match: calculateSmartMatch(u, currentUser).score + '%'
-      }));
+app.post('/api/ai-chat', requireAuth, apiLimiter, async (req, res) => {
+  const prompt = String(req.body.message || '').trim().slice(0, 1000);
+  if (!prompt) return res.status(400).json({ error: 'اكتب سؤالك أولاً.' });
 
-    const systemInstruction = `
-      أنت "أستاذ كريم"، المستشار الذكي في "منصة مودة" للزواج الجاد.
-      المستخدم الحالي: ${currentUser ? `${currentUser.name} (${currentUser.gender}، يبحث عن ${currentUser.seeking}، عضوية ${currentUser.memberCode})` : 'زائر جديد في صفحة الدخول'}.
-      تحدث بود وذكاء وصراحة باللهجة المصرية المهذبة، ورد باختصار ووضوح يناسب نافذة المساعد العائمة.
-- نبه بلطف على الكلام العشوائي غير المفهوم، وارفض بلباقة الطلبات غير المنطقية أو المخالفة للزواج الجاد.
-- إذا سأل عن أعضاء أو ترشيحات، رشّح له من هذه القائمة بالاسم ورقم العضوية ونسبة التوافق:
-        ${JSON.stringify(usersSummary)}
-- ضع بعد كل مرشح هذا الكود بالضبط ليظهر له زر فتح البروفايل: [PROFILE_LINK:ID]
-    `;
+  const candidates = db.getAllUsers()
+    .filter(u => !u.isBanned && u.id !== req.user.id && u.gender !== req.user.gender && !db.isBlockedBetween(req.user, u))
+    .map(u => ({ user: u, match: calculateSmartMatch(u, req.user) }))
+    .sort((a, b) => b.match.score - a.match.score)
+    .slice(0, 3);
 
-    const formattedMessages = [
-      { role: 'system', content: systemInstruction },
-      ...history.slice(-16).map(msg => ({
-        role: msg.role === 'model' ? 'assistant' : 'user',
-        content: String(msg.parts?.[0]?.text || '').slice(0, 1500)
-      }))
-    ];
+  const recSummary = candidates.map(c => `- ${c.user.name} (${c.user.age} سنة، ${c.user.city}، ${c.user.job}، توافق ${c.match.score}%)`).join('\n');
 
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model: activeModel,
-        messages: formattedMessages,
-        temperature: 0.7
-      })
-    });
+  if (!db.state.aiConversations[req.user.id]) db.state.aiConversations[req.user.id] = [];
+  const history = db.state.aiConversations[req.user.id];
 
-    const data = await response.json();
-    const replyText = data.choices?.[0]?.message?.content || 'عذراً، لم أستطع تكوين رد حالياً.';
-    res.json({ reply: replyText });
-  } catch (error) {
-    res.status(500).json({ reply: `حدث خطأ: ${error.message}` });
+  const systemPrompt = `أنت "المستشار الذكي لمنصة مودة"، خبير توافق وإرشاد أسري مصري راقٍ وملتزم بالقيم الدينية والمجتمعية.
+تحدث باللغة العربية الواضحة وبإيجاز عملي.
+بيانات العضو الحالي: الاسم ${req.user.name}، العمر ${req.user.age}، المدينة ${req.user.city}، الوظيفة ${req.user.job}.
+أعلى 3 ترشيحات توافق حالية:
+${recSummary || 'لا توجد ترشيحات متاحة حالياً.'}
+قواعد صارمة: لا تذكر أرقام هواتف أو روابط خارجية، ولا تطلب تحويلات مالية، وانصح بالاستفادة من قسم الإرشاد الأسري (/counseling) أو وضع ولي الأمر (/guardian) عند الحاجة.`;
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    ...history.slice(-8).map(h => ({ role: h.role, content: h.content })),
+    { role: 'user', content: prompt }
+  ];
+
+  let reply = await callGroqChat(messages, 480);
+  if (!reply) {
+    // رد ذكي محلي في حال عدم توفر مفتاح Groq
+    const top = candidates[0];
+    reply = top
+      ? `بناءً على إجاباتك في محاور التوافق الأربعة، أعلى ترشيح قريب لك حالياً هو ${top.user.name} (${top.user.city}) بنسبة توافق ${top.match.score}%. أنصحك بالبدء بأسئلة واضحة حول التوقعات المالية والدينية والأسرية، أو حجز جلسة إرشاد قبل الخطبة من قسم الإرشاد الأسري.`
+      : 'أكمل اختبار التوافق الذكي (/quiz) وحدّد أولوياتك الدينية والمادية والاجتماعية لأرشح لك أنسب الشخصيات بدقة.';
   }
+
+  history.push({ role: 'user', content: prompt, time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) });
+  history.push({ role: 'assistant', content: reply, time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) });
+  if (history.length > 40) db.state.aiConversations[req.user.id] = history.slice(-40);
+  db.saveDatabase();
+
+  res.json({
+    ok: true,
+    reply,
+    recommendations: candidates.map(c => ({
+      id: c.user.id,
+      name: c.user.name,
+      city: c.user.city,
+      score: c.match.score
+    }))
+  });
+});
+
+// ==========================================
+// 13. مراكز الإرشاد الأسري وحجز الجلسات الأونلاين
+// ==========================================
+app.get('/counseling', (req, res) => {
+  const govFilter = String(req.query.governorate || '').trim();
+  const qFilter = String(req.query.q || '').trim().toLowerCase();
+
+  let counselors = db.state.counselors.filter(c => c.isActive);
+  if (govFilter) counselors = counselors.filter(c => c.governorate === govFilter);
+  if (qFilter) {
+    counselors = counselors.filter(
+      c =>
+        c.fullName.toLowerCase().includes(qFilter) ||
+        String(c.centerName || '').toLowerCase().includes(qFilter) ||
+        String(c.specialty || '').toLowerCase().includes(qFilter)
+    );
+  }
+
+  const enriched = counselors.map(c => ({
+    ...c,
+    availableSlots: db.state.counselorSlots.filter(s => Number(s.counselorId) === Number(c.id) && !s.isBooked)
+  }));
+
+  const myBookings = req.user
+    ? db.state.counselingBookings
+        .filter(b => Number(b.userId) === Number(req.user.id))
+        .map(b => ({
+          ...b,
+          counselor: db.state.counselors.find(c => Number(c.id) === Number(b.counselorId)) || null,
+          slot: db.state.counselorSlots.find(s => Number(s.id) === Number(b.slotId)) || null
+        }))
+        .sort((a, b) => b.id - a.id)
+    : [];
+
+  res.render('counseling', {
+    counselors: enriched,
+    myBookings,
+    filters: { governorate: govFilter, q: req.query.q || '' },
+    booked: req.query.booked === '1',
+    msg: req.query.msg || null,
+    error: req.query.error || null
+  });
+});
+
+app.post('/counseling/book', requireAuth, (req, res) => {
+  const counselorId = Number(req.body.counselorId);
+  const slotId = Number(req.body.slotId);
+  const topic = String(req.body.topic || '').trim().slice(0, 200);
+
+  const counselor = db.state.counselors.find(c => Number(c.id) === counselorId && c.isActive);
+  const slot = db.state.counselorSlots.find(s => Number(s.id) === slotId && Number(s.counselorId) === counselorId);
+
+  if (!counselor || !slot) {
+    return res.redirect('/counseling?error=' + encodeURIComponent('الموعد أو المستشار غير متاح.'));
+  }
+  if (slot.isBooked) {
+    return res.redirect('/counseling?error=' + encodeURIComponent('تم حجز هذا الموعد بالفعل، يرجى اختيار موعد آخر.'));
+  }
+
+  slot.isBooked = true;
+  const bookingId = db.nextId('counselingBookingId');
+  const roomCode = `Mawadda-Session-${bookingId}-${crypto.randomBytes(3).toString('hex')}`;
+  const meetingLink = `https://meet.jit.si/${roomCode}`;
+
+  db.state.counselingBookings.unshift({
+    id: bookingId,
+    userId: req.user.id,
+    userName: req.user.name,
+    counselorId,
+    slotId,
+    topic: topic || 'استشارة تأهيل وتوافق قبل الزواج',
+    meetingLink,
+    status: 'pending',
+    createdAt: new Date().toLocaleString('ar-EG'),
+    isoDate: new Date().toISOString()
+  });
+  db.saveDatabase();
+  res.redirect('/counseling?booked=1&msg=' + encodeURIComponent('تم حجز الجلسة الاستشارية وتوليد رابط الاجتماع الأونلاين بنجاح!'));
+});
+
+app.post('/counseling/bookings/:id/cancel', requireAuth, (req, res) => {
+  const booking = db.state.counselingBookings.find(
+    b => Number(b.id) === Number(req.params.id) && Number(b.userId) === Number(req.user.id)
+  );
+  if (!booking || booking.status === 'completed') {
+    return res.redirect('/counseling');
+  }
+  booking.status = 'cancelled';
+  const slot = db.state.counselorSlots.find(s => Number(s.id) === Number(booking.slotId));
+  if (slot) slot.isBooked = false;
+  db.saveDatabase();
+  res.redirect('/counseling?msg=' + encodeURIComponent('تم إلغاء الحجز وإتاحة الموعد من جديد.'));
+});
+
+// ==========================================
+// 14. سوق خدمات الزواج والمأذونين الشرعيين المعتمدين
+// ==========================================
+app.get('/marketplace', (req, res) => {
+  const category = String(req.query.category || 'all').trim();
+  const governorate = String(req.query.governorate || '').trim();
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const maxPrice = Number(req.query.maxPrice) || 0;
+
+  let providers = db.state.serviceProviders.filter(p => p.isActive);
+  if (category && category !== 'all') providers = providers.filter(p => p.category === category);
+  if (governorate) providers = providers.filter(p => p.governorate === governorate);
+  if (maxPrice > 0) providers = providers.filter(p => Number(p.priceMin) <= maxPrice);
+  if (q) {
+    providers = providers.filter(
+      p =>
+        p.name.toLowerCase().includes(q) ||
+        String(p.description || '').toLowerCase().includes(q) ||
+        String(p.city || '').toLowerCase().includes(q)
+    );
+  }
+
+  const enriched = providers.map(p => ({
+    ...p,
+    categoryLabel: CATEGORY_LABELS[p.category] || p.category,
+    discountedMin: Math.round(Number(p.priceMin) * (1 - (Number(p.discountPct) || 0) / 100)),
+    reviews: db.state.serviceReviews.filter(r => Number(r.providerId) === Number(p.id)).slice(0, 4)
+  }));
+
+  const myBookings = req.user
+    ? db.state.serviceBookings
+        .filter(b => Number(b.userId) === Number(req.user.id))
+        .map(b => ({
+          ...b,
+          provider: db.state.serviceProviders.find(p => Number(p.id) === Number(b.providerId)) || null
+        }))
+        .sort((a, b) => b.id - a.id)
+    : [];
+
+  res.render('marketplace', {
+    providers: enriched,
+    myBookings,
+    filters: { category, governorate, q: req.query.q || '', maxPrice: maxPrice || '' },
+    booked: req.query.booked === '1',
+    msg: req.query.msg || null,
+    error: req.query.error || null
+  });
+});
+
+app.post('/marketplace/book', requireAuth, (req, res) => {
+  const providerId = Number(req.body.providerId);
+  const provider = db.state.serviceProviders.find(p => Number(p.id) === providerId && p.isActive);
+  if (!provider) {
+    return res.redirect('/marketplace?error=' + encodeURIComponent('الجهة الخدمية غير موجودة.'));
+  }
+
+  const preferredDate = String(req.body.preferredDate || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(preferredDate)) {
+    return res.redirect('/marketplace?error=' + encodeURIComponent('يرجى تحديد تاريخ مناسب للحجز المبدئي.'));
+  }
+
+  const booking = {
+    id: db.nextId('serviceBookingId'),
+    providerId,
+    userId: req.user.id,
+    userName: req.user.name,
+    userPhone: req.user.phone,
+    preferredDate,
+    budgetEstimate: Number(req.body.budgetEstimate) || provider.priceMin,
+    notes: String(req.body.notes || '').trim().slice(0, 400),
+    status: 'pending',
+    createdAt: new Date().toLocaleString('ar-EG'),
+    isoDate: new Date().toISOString()
+  };
+  db.state.serviceBookings.unshift(booking);
+  db.saveDatabase();
+  res.redirect('/marketplace?booked=1&msg=' + encodeURIComponent(`تم إرسال طلب الحجز المبدئي إلى "${provider.name}" بنجاح.`));
+});
+
+app.post('/marketplace/:providerId/review', requireAuth, (req, res) => {
+  const providerId = Number(req.params.providerId);
+  const provider = db.state.serviceProviders.find(p => Number(p.id) === providerId && p.isActive);
+  if (!provider) return res.redirect('/marketplace');
+
+  const rating = Math.max(1, Math.min(5, Math.round(Number(req.body.rating) || 5)));
+  const comment = String(req.body.comment || '').trim().slice(0, 300);
+
+  const existing = db.state.serviceReviews.find(
+    r => Number(r.providerId) === providerId && Number(r.userId) === Number(req.user.id)
+  );
+  if (existing) {
+    existing.rating = rating;
+    existing.comment = comment;
+    existing.createdAt = new Date().toLocaleString('ar-EG');
+  } else {
+    db.state.serviceReviews.unshift({
+      id: db.nextId('serviceReviewId'),
+      providerId,
+      userId: req.user.id,
+      userName: req.user.name,
+      rating,
+      comment,
+      createdAt: new Date().toLocaleString('ar-EG')
+    });
+  }
+  db.recomputeProviderRating(providerId);
+  db.saveDatabase();
+  res.redirect('/marketplace?msg=' + encodeURIComponent('تم حفظ تقييمك بنجاح، شكراً لك!'));
+});
+
+// ==========================================
+// 15. باقة VIP وإيصالات التحويل (Fail-Closed)
+// ==========================================
+app.get('/vip', requireAuth, (req, res) => {
+  const myRequests = db.state.vipRequests
+    .filter(r => Number(r.userId) === Number(req.user.id))
+    .sort((a, b) => b.id - a.id);
+
+  res.render('vip', {
+    myRequests,
+    limitReached: req.query.limit === '1',
+    submitted: req.query.submitted === '1',
+    error: req.query.error || null,
+    monthlyPrice: VIP_DEFAULT_AMOUNT,
+    quarterlyPrice: VIP_QUARTERLY_AMOUNT
+  });
+});
+
+app.post('/vip/request', requireAuth, uploadLimiter, async (req, res) => {
+  const plan = req.body.plan === 'quarterly' ? 'quarterly' : 'monthly';
+  const expectedAmount = plan === 'quarterly' ? VIP_QUARTERLY_AMOUNT : VIP_DEFAULT_AMOUNT;
+  const senderPhone = String(req.body.senderPhone || '').trim();
+  const receiptBase64 = String(req.body.receiptBase64 || '');
+
+  if (!sec.isValidEgyptianMobile(senderPhone)) {
+    return res.redirect('/vip?error=' + encodeURIComponent('يرجى إدخال رقم المحفظة المحوّل منه بشكل صحيح.'));
+  }
+
+  const receiptFile = sec.saveImageFile(receiptBase64, db.PRIVATE_RECEIPTS_DIR, `vip_u${req.user.id}`, 4_000_000);
+  if (!receiptFile) {
+    return res.redirect('/vip?error=' + encodeURIComponent('يرجى رفع صورة إيصال تحويل صحيحة (JPG/PNG/WEBP).'));
+  }
+
+  const aiCheck = await verifyTransferReceiptWithAI(receiptBase64, expectedAmount);
+
+  const reqItem = {
+    id: db.nextId('vipId'),
+    userId: req.user.id,
+    userName: req.user.name,
+    memberCode: req.user.memberCode,
+    planLabel: plan === 'quarterly' ? 'VIP 3 أشهر' : 'VIP شهري',
+    amount: expectedAmount,
+    senderPhone,
+    receiptFile,
+    aiCheckStatus: aiCheck.aiCheckStatus,
+    aiNote: aiCheck.aiNote,
+    status: 'pending', // لا يُعتمد أي إيصال تلقائياً — يتطلب مراجعة الإدارة
+    createdAt: new Date().toLocaleString('ar-EG'),
+    isoDate: new Date().toISOString()
+  };
+
+  db.state.vipRequests.unshift(reqItem);
+  db.saveDatabase();
+  db.syncVipToMySQL(reqItem);
+  res.redirect('/vip?submitted=1');
+});
+
+// ==========================================
+// 16. لوحة تحكم الإدارة + التقارير التحليلية + CSV
+// ==========================================
+function buildAnalyticsData() {
+  const allUsers = db.getAllUsers();
+  const govMap = {};
+  const genderMap = { ذكور: 0, إناث: 0 };
+  const ageBrackets = { '18-24': 0, '25-29': 0, '30-35': 0, '36+': 0 };
+  const financeMap = {};
+  const housingMap = {};
+  const mahrMap = {};
+
+  allUsers.forEach(u => {
+    const gov = extractGovFromCity(u.city);
+    govMap[gov] = (govMap[gov] || 0) + 1;
+
+    if (u.gender === 'أنثى') genderMap['إناث'] += 1;
+    else genderMap['ذكور'] += 1;
+
+    const age = Number(u.age) || 25;
+    if (age <= 24) ageBrackets['18-24'] += 1;
+    else if (age <= 29) ageBrackets['25-29'] += 1;
+    else if (age <= 35) ageBrackets['30-35'] += 1;
+    else ageBrackets['36+'] += 1;
+
+    const q = u.quiz || {};
+    if (q.finance) financeMap[q.finance] = (financeMap[q.finance] || 0) + 1;
+    if (q.housing) housingMap[q.housing] = (housingMap[q.housing] || 0) + 1;
+    if (q.mahrView) mahrMap[q.mahrView] = (mahrMap[q.mahrView] || 0) + 1;
+  });
+
+  const topGovernorates = Object.entries(govMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([name, count]) => ({ name, count }));
+
+  // متوسط نسبة التوافق على عينة واقعية (أول 30 زوج متقابل)
+  const males = allUsers.filter(u => u.gender !== 'أنثى').slice(0, 15);
+  const females = allUsers.filter(u => u.gender === 'أنثى').slice(0, 15);
+  let sampleSum = 0;
+  let sampleCount = 0;
+  for (let i = 0; i < Math.min(males.length, females.length); i++) {
+    sampleSum += calculateSmartMatch(females[i], males[i]).score;
+    sampleCount += 1;
+  }
+  const avgMatchScore = sampleCount ? Math.round(sampleSum / sampleCount) : 0;
+
+  let totalDirectMessages = 0;
+  const activeConvs = Object.keys(db.state.directMessages).filter(k => {
+    const len = (db.state.directMessages[k] || []).length;
+    totalDirectMessages += len;
+    return len > 0;
+  }).length;
+
+  return {
+    totalUsers: allUsers.length,
+    realUsers: allUsers.filter(u => !u.isDemo).length,
+    verifiedCount: allUsers.filter(u => u.verified).length,
+    vipCount: allUsers.filter(u => u.isVip).length,
+    bannedCount: allUsers.filter(u => u.isBanned).length,
+    pendingKycCount: db.state.kycRequests.filter(k => k.status === 'pending').length,
+    pendingVipCount: db.state.vipRequests.filter(v => v.status === 'pending').length,
+    pendingGroupsCount: db.state.chatGroups.filter(g => g.status === 'pending').length,
+    openReportsCount: db.state.userReports.filter(r => r.status === 'open').length,
+    openFlagsCount: db.state.moderationFlags.filter(f => f.status === 'open').length,
+    pendingCounselingCount: db.state.counselingBookings.filter(b => b.status === 'pending').length,
+    pendingServiceCount: db.state.serviceBookings.filter(b => b.status === 'pending').length,
+    totalConversations: activeConvs,
+    totalDirectMessages,
+    avgMatchScore,
+    topGovernorates,
+    genderMap,
+    ageBrackets,
+    financeMap,
+    housingMap,
+    mahrMap
+  };
+}
+
+app.get('/admin', (req, res) => {
+  if (!req.isAdmin) {
+    return res.render('admin', {
+      authenticated: false,
+      adminConfigured: Boolean((process.env.ADMIN_PASSWORD || '').trim()),
+      error: req.query.err || null,
+      msg: req.query.msg || null
+    });
+  }
+
+  const analytics = buildAnalyticsData();
+  const moderationFlagsView = db.state.moderationFlags.map(f => {
+    let preview = '';
+    if (f.sourceType === 'direct_message') {
+      const msg = (db.state.directMessages[f.sourceKey] || []).find(m => Number(m.id) === Number(f.sourceId));
+      preview = msg ? decryptMsg(msg) : '[الرسالة غير موجودة]';
+    } else {
+      const grp = db.state.chatGroups.find(g => String(g.id) === String(f.sourceKey));
+      const msg = grp ? (grp.messages || []).find(m => Number(m.id) === Number(f.sourceId)) : null;
+      preview = msg ? decryptMsg(msg) : '[الرسالة غير موجودة]';
+    }
+    return { ...f, previewText: preview };
+  });
+
+  const counselingBookingsView = db.state.counselingBookings.map(b => ({
+    ...b,
+    counselor: db.state.counselors.find(c => Number(c.id) === Number(b.counselorId)) || null,
+    slot: db.state.counselorSlots.find(s => Number(s.id) === Number(b.slotId)) || null
+  }));
+
+  const serviceBookingsView = db.state.serviceBookings.map(b => ({
+    ...b,
+    provider: db.state.serviceProviders.find(p => Number(p.id) === Number(b.providerId)) || null
+  }));
+
+  const userSearch = String(req.query.userQ || '').trim().toLowerCase();
+  let usersList = db.getAllUsers().map(u => db.sanitizeUserForView(u));
+  if (userSearch) {
+    usersList = usersList.filter(
+      u =>
+        u.name.toLowerCase().includes(userSearch) ||
+        String(u.memberCode || '').toLowerCase().includes(userSearch) ||
+        String(u.email || '').toLowerCase().includes(userSearch) ||
+        String(u.phone || '').includes(userSearch)
+    );
+  }
+
+  res.render('admin', {
+    authenticated: true,
+    adminConfigured: true,
+    activeTab: String(req.query.tab || 'overview'),
+    msg: req.query.msg || null,
+    error: req.query.err || null,
+    userSearch: req.query.userQ || '',
+    analytics,
+    kycRequests: db.state.kycRequests,
+    vipRequests: db.state.vipRequests,
+    moderationFlags: moderationFlagsView,
+    reports: db.state.userReports,
+    chatGroups: db.state.chatGroups,
+    counselingBookings: counselingBookingsView,
+    serviceBookings: serviceBookingsView,
+    providers: db.state.serviceProviders,
+    auditLogs: db.state.auditLogs.slice(0, 60),
+    usersList: usersList.slice(0, 120)
+  });
+});
+
+app.post('/admin/login', adminLoginLimiter, (req, res) => {
+  const configuredPass = (process.env.ADMIN_PASSWORD || '').trim();
+  if (!configuredPass) {
+    return res.redirect('/admin?err=' + encodeURIComponent('لم يتم ضبط ADMIN_PASSWORD داخل ملف .env بعد.'));
+  }
+  const entered = String(req.body.password || '').trim();
+  if (!sec.safeEqual(entered, configuredPass)) {
+    return res.redirect('/admin?err=' + encodeURIComponent('كلمة مرور الإدارة غير صحيحة.'));
+  }
+  const token = sec.signToken({ role: 'admin' }, ADMIN_TOKEN_SECRET, 4 * 3600);
+  setSignedCookie(req, res, ADMIN_COOKIE, token, 4 * 3600);
+  db.logAdminAction('admin_login', 'session', 'admin', 'دخول ناجح للوحة الإدارة', req.ip);
+  res.redirect('/admin?msg=' + encodeURIComponent('تم تسجيل الدخول إلى لوحة الإدارة بنجاح.'));
+});
+
+app.post('/admin/logout', (req, res) => {
+  clearAuthCookie(req, res, ADMIN_COOKIE);
+  res.redirect('/admin');
+});
+
+app.post('/admin/kyc/:id/action', requireAdmin, (req, res) => {
+  const kyc = db.state.kycRequests.find(k => Number(k.id) === Number(req.params.id));
+  if (!kyc) return res.redirect('/admin?tab=kyc');
+  const action = req.body.action === 'approve' ? 'approve' : 'reject';
+  kyc.status = action === 'approve' ? 'approved' : 'rejected';
+  kyc.adminNotes = String(req.body.adminNotes || '').trim().slice(0, 300);
+  kyc.reviewedAt = new Date().toLocaleString('ar-EG');
+
+  applyUserUpdate(kyc.userId, {
+    verified: action === 'approve',
+    kycStatus: kyc.status
+  });
+  db.logAdminAction(`kyc_${action}`, 'kyc', kyc.id, `العضو ${kyc.memberCode}: ${kyc.adminNotes || kyc.status}`, req.ip);
+  db.syncKycToMySQL(kyc);
+  res.redirect('/admin?tab=kyc&msg=' + encodeURIComponent('تم تحديث حالة توثيق الهوية بنجاح.'));
+});
+
+app.post('/admin/vip/:id/action', requireAdmin, (req, res) => {
+  const reqItem = db.state.vipRequests.find(v => Number(v.id) === Number(req.params.id));
+  if (!reqItem) return res.redirect('/admin?tab=vip');
+  const action = req.body.action === 'approve' ? 'approve' : 'reject';
+  reqItem.status = action === 'approve' ? 'approved' : 'rejected';
+  reqItem.reviewedAt = new Date().toLocaleString('ar-EG');
+
+  if (action === 'approve') {
+    applyUserUpdate(reqItem.userId, { isVip: true });
+  }
+  db.logAdminAction(`vip_${action}`, 'vip', reqItem.id, `طلب ${reqItem.memberCode} بمبلغ ${reqItem.amount} ج.م`, req.ip);
+  db.saveDatabase();
+  res.redirect('/admin?tab=vip&msg=' + encodeURIComponent('تم تحديث حالة طلب VIP.'));
+});
+
+app.post('/admin/flag/:id/action', requireAdmin, (req, res) => {
+  const flag = db.state.moderationFlags.find(f => Number(f.id) === Number(req.params.id));
+  if (!flag) return res.redirect('/admin?tab=moderation');
+  const action = String(req.body.action || 'dismiss');
+
+  if (action === 'delete_msg') {
+    const redacted = sec.encryptText('[تم حذف محتوى هذه الرسالة بواسطة الإشراف لمخالفتها سياسات المنصة]');
+    if (flag.sourceType === 'direct_message') {
+      const msg = (db.state.directMessages[flag.sourceKey] || []).find(m => Number(m.id) === Number(flag.sourceId));
+      if (msg) msg.encrypted = redacted;
+    } else {
+      const grp = db.state.chatGroups.find(g => String(g.id) === String(flag.sourceKey));
+      const msg = grp ? (grp.messages || []).find(m => Number(m.id) === Number(flag.sourceId)) : null;
+      if (msg) msg.encrypted = redacted;
+    }
+    flag.status = 'deleted';
+  } else if (action === 'ban_sender') {
+    applyUserUpdate(flag.senderId, { isBanned: true });
+    flag.status = 'warned';
+  } else if (action === 'warn') {
+    flag.status = 'warned';
+  } else {
+    flag.status = 'dismissed';
+  }
+
+  db.logAdminAction(`flag_${action}`, 'moderation_flag', flag.id, `المرسل: ${flag.senderName}`, req.ip);
+  res.redirect('/admin?tab=moderation&msg=' + encodeURIComponent('تم التعامل مع التنبيه الرقابي.'));
+});
+
+app.post('/admin/report/:id/action', requireAdmin, (req, res) => {
+  const rep = db.state.userReports.find(r => Number(r.id) === Number(req.params.id));
+  if (!rep) return res.redirect('/admin?tab=reports');
+  const action = String(req.body.action || 'resolve');
+  if (action === 'ban_target') {
+    applyUserUpdate(rep.targetId, { isBanned: true });
+    rep.status = 'resolved';
+  } else if (action === 'dismiss') {
+    rep.status = 'dismissed';
+  } else {
+    rep.status = 'resolved';
+  }
+  db.logAdminAction(`report_${action}`, 'report', rep.id, `ضد العضو ${rep.targetName}`, req.ip);
+  res.redirect('/admin?tab=reports&msg=' + encodeURIComponent('تم تحديث حالة البلاغ.'));
+});
+
+app.post('/admin/user/:id/action', requireAdmin, (req, res) => {
+  const target = findUserById(req.params.id);
+  if (!target) return res.redirect('/admin?tab=users');
+  const action = String(req.body.action || '');
+  if (action === 'ban') applyUserUpdate(target.id, { isBanned: true });
+  else if (action === 'unban') applyUserUpdate(target.id, { isBanned: false });
+  else if (action === 'verify') applyUserUpdate(target.id, { verified: true, kycStatus: 'approved' });
+  else if (action === 'unverify') applyUserUpdate(target.id, { verified: false, kycStatus: 'unverified' });
+  else if (action === 'toggle_vip') applyUserUpdate(target.id, { isVip: !target.isVip });
+
+  db.logAdminAction(`user_${action}`, 'user', target.id, target.memberCode, req.ip);
+  res.redirect('/admin?tab=users&msg=' + encodeURIComponent('تم تحديث حالة العضو.'));
+});
+
+app.post('/admin/group/:id/action', requireAdmin, (req, res) => {
+  const idx = db.state.chatGroups.findIndex(g => Number(g.id) === Number(req.params.id));
+  if (idx === -1) return res.redirect('/admin?tab=groups');
+  const action = String(req.body.action || 'approve');
+  const grp = db.state.chatGroups[idx];
+  if (action === 'delete') {
+    db.state.chatGroups.splice(idx, 1);
+  } else {
+    grp.status = action === 'approve' ? 'approved' : 'rejected';
+  }
+  db.logAdminAction(`group_${action}`, 'chat_group', req.params.id, grp.name, req.ip);
+  res.redirect('/admin?tab=groups&msg=' + encodeURIComponent('تم تحديث حالة المجموعة.'));
+});
+
+app.post('/admin/counseling/:id/action', requireAdmin, (req, res) => {
+  const booking = db.state.counselingBookings.find(b => Number(b.id) === Number(req.params.id));
+  if (!booking) return res.redirect('/admin?tab=bookings');
+  const action = ['confirmed', 'completed', 'cancelled'].includes(req.body.action) ? req.body.action : 'confirmed';
+  booking.status = action;
+  if (action === 'cancelled') {
+    const slot = db.state.counselorSlots.find(s => Number(s.id) === Number(booking.slotId));
+    if (slot) slot.isBooked = false;
+  }
+  db.logAdminAction(`counseling_${action}`, 'counseling_booking', booking.id, booking.userName, req.ip);
+  res.redirect('/admin?tab=bookings&msg=' + encodeURIComponent('تم تحديث حالة الجلسة الاستشارية.'));
+});
+
+app.post('/admin/service-booking/:id/action', requireAdmin, (req, res) => {
+  const booking = db.state.serviceBookings.find(b => Number(b.id) === Number(req.params.id));
+  if (!booking) return res.redirect('/admin?tab=bookings');
+  const action = ['contacted', 'confirmed', 'rejected'].includes(req.body.action) ? req.body.action : 'contacted';
+  booking.status = action;
+  db.logAdminAction(`service_booking_${action}`, 'service_booking', booking.id, booking.userName, req.ip);
+  res.redirect('/admin?tab=bookings&msg=' + encodeURIComponent('تم تحديث حالة حجز الخدمة.'));
+});
+
+app.post('/admin/providers/add', requireAdmin, (req, res) => {
+  const category = Object.keys(CATEGORY_LABELS).includes(req.body.category) ? req.body.category : 'other';
+  const name = String(req.body.name || '').trim().slice(0, 150);
+  const governorate = String(req.body.governorate || 'القاهرة').trim();
+  const city = String(req.body.city || governorate).trim();
+  const phone = String(req.body.phone || '').trim();
+  if (!name || !phone) {
+    return res.redirect('/admin?tab=providers&err=' + encodeURIComponent('يرجى إدخال اسم الجهة ورقم التواصل.'));
+  }
+
+  const newProv = {
+    id: db.nextId('providerId'),
+    category,
+    name,
+    governorate,
+    city,
+    priceMin: Number(req.body.priceMin) || 0,
+    priceMax: Number(req.body.priceMax) || 0,
+    discountPct: Math.min(80, Math.max(0, Number(req.body.discountPct) || 0)),
+    licenseNumber: String(req.body.licenseNumber || '').trim().slice(0, 80),
+    phone,
+    description: String(req.body.description || '').trim().slice(0, 500),
+    ratingAvg: 5.0,
+    isVerified: req.body.isVerified === '1',
+    isActive: true
+  };
+  db.state.serviceProviders.unshift(newProv);
+  db.syncProviderToMySQL(newProv);
+  db.logAdminAction('provider_add', 'service_provider', newProv.id, newProv.name, req.ip);
+  res.redirect('/admin?tab=providers&msg=' + encodeURIComponent('تمت إضافة مزود الخدمة إلى السوق بنجاح.'));
+});
+
+app.post('/admin/providers/:id/toggle', requireAdmin, (req, res) => {
+  const p = db.state.serviceProviders.find(item => Number(item.id) === Number(req.params.id));
+  if (!p) return res.redirect('/admin?tab=providers');
+  if (req.body.field === 'verified') p.isVerified = !p.isVerified;
+  else p.isActive = !p.isActive;
+  db.syncProviderToMySQL(p);
+  db.logAdminAction('provider_toggle', 'service_provider', p.id, p.name, req.ip);
+  res.redirect('/admin?tab=providers&msg=' + encodeURIComponent('تم تحديث حالة مزود الخدمة.'));
+});
+
+// تصدير التقارير التحليلية للباحثين بصيغة CSV (يدعم العربية في Excel)
+function csvEscape(val) {
+  const s = String(val == null ? '' : val).replace(/"/g, '""');
+  return `"${s}"`;
+}
+
+app.get('/admin/export/analytics.csv', requireAdmin, (req, res) => {
+  const a = buildAnalyticsData();
+  const rows = [
+    ['المؤشر', 'القيمة'],
+    ['إجمالي الأعضاء', a.totalUsers],
+    ['الأعضاء الحقيقيون', a.realUsers],
+    ['الأعضاء الموثقون', a.verifiedCount],
+    ['أعضاء VIP', a.vipCount],
+    ['الحسابات المحظورة', a.bannedCount],
+    ['متوسط نسبة التوافق (عينة)', `${a.avgMatchScore}%`],
+    ['إجمالي المحادثات النشطة', a.totalConversations],
+    ['إجمالي الرسائل المشفرة', a.totalDirectMessages],
+    ['طلبات التوثيق المعلقة', a.pendingKycCount],
+    ['التنبيهات الرقابية المفتوحة', a.openFlagsCount],
+    ['', ''],
+    ['أعلى المحافظات', 'عدد الأعضاء'],
+    ...a.topGovernorates.map(g => [g.name, g.count]),
+    ['', ''],
+    ['الفئة العمرية', 'عدد الأعضاء'],
+    ...Object.entries(a.ageBrackets),
+    ['', ''],
+    ['توزيع الموقف من تكاليف الزواج والمهر', 'عدد الأعضاء'],
+    ...Object.entries(a.mahrMap),
+    ['', ''],
+    ['توزيع التوقعات المالية للإنفاق', 'عدد الأعضاء'],
+    ...Object.entries(a.financeMap)
+  ];
+  const csv = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="mawadda-analytics-report.csv"');
+  res.send(csv);
+});
+
+app.get('/admin/export/users.csv', requireAdmin, (req, res) => {
+  const users = db.getAllUsers();
+  const header = ['الكود', 'النوع', 'العمر', 'المحافظة', 'التعليم', 'الحالة_الاجتماعية', 'الدخل', 'موثق', 'VIP', 'الالتزام_الديني', 'الموقف_من_المهر', 'السكن'];
+  const rows = [
+    header,
+    ...users.map(u => [
+      u.memberCode,
+      u.gender,
+      u.age,
+      extractGovFromCity(u.city),
+      u.education || '',
+      u.maritalStatus || '',
+      u.incomeTier || '',
+      u.verified ? 'نعم' : 'لا',
+      u.isVip ? 'نعم' : 'لا',
+      u.quiz?.religiousCommitment || '',
+      u.quiz?.mahrView || '',
+      u.quiz?.housing || ''
+    ])
+  ];
+  const csv = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="mawadda-research-dataset.csv"');
+  res.send(csv);
+});
+
+// ==========================================
+// 17. معالجة المسارات غير الموجودة والأخطاء
+// ==========================================
+app.use((req, res) => {
+  res.status(404).send(`
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>الصفحة غير موجودة — مودة</title>
+    <style>body{font-family:system-ui,sans-serif;background:#f4f7f5;color:#1e3a32;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}a{display:inline-block;margin-top:14px;padding:10px 20px;background:#2d5a4c;color:#fff;text-decoration:none;border-radius:10px}</style></head>
+    <body><div><h1>404 — الصفحة غير موجودة</h1><p>الرابط الذي طلبته غير متوفر أو تم نقله.</p><a href="/">العودة إلى الرئيسية</a></div></body></html>
+  `);
 });
 
 app.use((err, req, res, next) => {
-  console.error('EXPRESS ERROR:', err && err.stack ? err.stack : err);
-  res.status(500).send('حدث خطأ أثناء معالجة الطلب.');
+  console.error('Server error:', err);
+  if (req.path.startsWith('/api/')) {
+    return res.status(500).json({ error: 'حدث خطأ داخلي في الخادم.' });
+  }
+  res.status(500).send('حدث خطأ غير متوقع في الخادم. يرجى المحاولة مرة أخرى.');
 });
 
-app.listen(PORT, () => {
-  console.log(`Mawadda Tech running on port ${PORT}`);
+db.initMySQLIfConfigured().finally(() => {
+  app.listen(PORT, () => {
+    console.log(`🚀 Mawadda-Tech server running on http://localhost:${PORT}`);
+    console.log(`🗄️  Database mode: ${db.getDbStatus().mode}`);
+  });
 });

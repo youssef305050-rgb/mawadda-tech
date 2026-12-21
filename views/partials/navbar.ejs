@@ -1,0 +1,53 @@
+<header class="navbar">
+  <div class="nav-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark">م</span>
+      <span>مودة تك<small>Mawadda-Tech</small></span>
+    </a>
+
+    <nav class="nav-links" id="mainNavLinks">
+      <a class="nav-link <%= currentPath === '/' ? 'active' : '' %>" href="/">الرئيسية</a>
+      <% if (currentUser) { %>
+        <a class="nav-link <%= currentPath.startsWith('/quiz') ? 'active' : '' %>" href="/quiz">اختبار التوافق</a>
+      <% } %>
+      <a class="nav-link <%= currentPath.startsWith('/counseling') ? 'active' : '' %>" href="/counseling">الإرشاد الأسري</a>
+      <a class="nav-link <%= currentPath.startsWith('/marketplace') ? 'active' : '' %>" href="/marketplace">سوق الزواج</a>
+      <% if (currentUser) { %>
+        <a class="nav-link <%= currentPath.startsWith('/groups') ? 'active' : '' %>" href="/groups">المجموعات</a>
+        <a class="nav-link <%= currentPath.startsWith('/inbox') || currentPath.startsWith('/chat') ? 'active' : '' %>" href="/inbox">
+          الرسائل
+          <% if (inboxCount > 0) { %><span class="badge-count"><%= inboxCount %></span><% } %>
+        </a>
+        <a class="nav-link <%= currentPath.startsWith('/guardian') ? 'active' : '' %>" href="/guardian">
+          ولي الأمر <% if (hasGuardian) { %><span class="dot-active" title="مفعّل"></span><% } %>
+        </a>
+        <a class="nav-link <%= currentPath.startsWith('/kyc') ? 'active' : '' %>" href="/kyc">التوثيق</a>
+        <a class="nav-link vip-link <%= currentPath.startsWith('/vip') ? 'active' : '' %>" href="/vip">VIP</a>
+      <% } else { %>
+        <a class="nav-link <%= currentPath.startsWith('/guardian') ? 'active' : '' %>" href="/guardian">بوابة ولي الأمر</a>
+      <% } %>
+    </nav>
+
+    <div class="nav-actions">
+      <% if (currentUser) { %>
+        <a class="btn btn-outline btn-sm" href="/profile/<%= currentUser.id %>">
+          <%= currentUser.name.split(' ')[0] %>
+        </a>
+        <form method="POST" action="/logout" style="margin:0;">
+          <button class="btn btn-danger btn-sm" type="submit">خروج</button>
+        </form>
+      <% } else { %>
+        <a class="btn btn-outline btn-sm" href="/login">دخول</a>
+        <a class="btn btn-primary btn-sm" href="/login?tab=register">حساب جديد</a>
+      <% } %>
+      <button class="nav-toggle" type="button" id="navToggleBtn" aria-label="القائمة">☰</button>
+    </div>
+  </div>
+</header>
+<script>
+  (function () {
+    const btn = document.getElementById('navToggleBtn');
+    const links = document.getElementById('mainNavLinks');
+    if (btn && links) btn.addEventListener('click', () => links.classList.toggle('open'));
+  })();
+</script>

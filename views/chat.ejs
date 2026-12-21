@@ -1,137 +1,176 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>محادثة مع <%= targetUser.name %> - منصة مودة</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>محادثة مع <%= partner.name %> — مودة تك</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .chat-shell { display:flex; flex-direction:column; height:calc(100vh - 150px); min-height:460px; padding:0; overflow:hidden; }
+    .chat-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border); background:#fff; flex-wrap:wrap; }
+    .chat-body { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; background:var(--bg); }
+    .msg-row { display:flex; flex-direction:column; max-width:76%; }
+    .msg-row.me { align-self:flex-start; align-items:flex-start; }
+    .msg-row.other { align-self:flex-end; align-items:flex-end; }
+    .msg-bubble { padding:9px 13px; border-radius:14px; font-size:.92rem; line-height:1.5; white-space:pre-wrap; word-wrap:break-word; }
+    .msg-row.me .msg-bubble { background:var(--primary); color:#fff; border-bottom-right-radius:4px; }
+    .msg-row.other .msg-bubble { background:#fff; color:var(--text); border:1px solid var(--border); border-bottom-left-radius:4px; }
+    .msg-bubble.flagged { border:1px solid var(--danger) !important; }
+    .msg-meta { font-size:.72rem; color:var(--muted); margin-top:3px; display:flex; gap:6px; align-items:center; }
+    .chat-foot { display:flex; gap:8px; padding:12px; border-top:1px solid var(--border); background:#fff; }
+    .chat-foot input { flex:1; padding:10px 13px; border:1px solid var(--border); border-radius:10px; outline:none; }
+    .chat-foot input:focus { border-color:var(--primary-2); }
+  </style>
 </head>
 <body>
-  <header class="navbar">
-    <a href="/" class="brand">
-      <svg width="38" height="38" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="64" height="64" rx="16" fill="url(#chatGrad)"/>
-        <path d="M32 48C32 48 15 37.5 15 25.5C15 20.25 19.25 16 24.5 16C27.6 16 30.35 17.5 32 19.8C33.65 17.5 36.4 16 39.5 16C44.75 16 49 20.25 49 25.5C49 37.5 32 48 32 48Z" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="32" cy="28" r="3.5" fill="#FDE68A"/>
-        <defs>
-          <linearGradient id="chatGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#7C2D4A"/>
-            <stop offset="1" stop-color="#D97706"/>
-          </linearGradient>
-        </defs>
-      </svg>
-      <div class="brand-text">
-        <h1>مودة تك</h1>
-        <span>تواصل آمن ومباشر</span>
+  <%- include('partials/navbar') %>
+
+  <main class="narrow" style="padding-bottom:24px;">
+    <% if (partnerGuardianActive || myGuardianActive) { %>
+      <div class="alert alert-ok" style="margin-bottom:10px;">
+        🛡 <%= partnerGuardianActive ? ('حساب ' + partner.name + ' تحت إشراف ولي الأمر.') : '' %>
+        <%= myGuardianActive ? 'وضع ولي الأمر مفعّل لحسابك.' : '' %>
+        الرسائل مشفرة ومحمية بالرقابة الآلية.
       </div>
-    </a>
+    <% } %>
 
-    <div class="nav-actions">
-      <a href="/inbox" class="btn btn-outline">📥 رسائلي</a>
-      <a href="/profile/<%= targetUser.id %>" class="btn btn-outline">ملف العضو 👤</a>
-      <a href="/" class="btn btn-outline">الرئيسية</a>
-    </div>
-  </header>
+    <div id="modWarning" class="alert alert-warn" style="display:none;margin-bottom:10px;"></div>
 
-  <main class="container">
-    <div class="chat-container">
-      <div class="chat-top-bar">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <% if (targetUser.avatar) { %>
-            <img src="<%= targetUser.avatar %>" alt="<%= targetUser.name %>" style="width:46px; height:46px; border-radius:50%; object-fit:cover; border:2px solid var(--primary);">
+    <section class="card chat-shell">
+      <div class="chat-head">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <% if (showAvatar && partner.avatar) { %>
+            <img class="avatar" src="<%= partner.avatar %>" alt="<%= partner.name %>" style="width:46px;height:46px;border-radius:12px;">
           <% } else { %>
-            <div style="width:46px; height:46px; border-radius:50%; background:linear-gradient(135deg, #7C2D4A, #D97706); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.15rem; font-weight:800;">
-              <%= targetUser.name.charAt(0) %>
-            </div>
+            <div class="avatar-lock" style="width:46px;height:46px;border-radius:12px;font-size:1.05rem;"><%= (partner.name || 'م').trim().charAt(0) %></div>
           <% } %>
           <div>
-            <h3 style="color:var(--primary);"><%= targetUser.name %> (<%= targetUser.memberCode %>)</h3>
-            <small style="color:var(--muted);"><%= targetUser.job %> • <%= targetUser.city %> • نسبة التوافق: <%= matchScore %>%</small>
+            <strong style="color:var(--primary);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <%= partner.name %>
+              <% if (partner.verified) { %><span class="badge badge-ok">✔ موثّق</span><% } %>
+              <% if (match) { %><span class="badge badge-match"><%= match.score %>%</span><% } %>
+            </strong>
+            <div class="muted" style="font-size:.8rem;"><%= partner.city %> • <%= partner.job %></div>
           </div>
         </div>
-        <span class="match-pill"><%= targetUser.isRealUser ? 'عضو حقيقي مسجل ✓' : 'متصل الآن ●' %></span>
+        <div style="display:flex;gap:8px;">
+          <a class="btn btn-outline btn-sm" href="/profile/<%= partner.id %>">عرض الملف</a>
+          <a class="btn btn-outline btn-sm" href="/inbox">الرسائل</a>
+        </div>
       </div>
 
-      <div class="messages-area" id="chatMessages">
-        <% messages.forEach(msg => { %>
-          <div class="msg-bubble <%= msg.sender === currentUser.name ? 'msg-mine' : 'msg-theirs' %>">
-            <strong style="display:block; font-size:0.78rem; opacity:0.85; margin-bottom:2px;"><%= msg.sender %></strong>
-            <span><%= msg.text %></span>
+      <div class="chat-body" id="chatBody">
+        <% if (!messages.length) { %>
+          <div id="emptyHint" class="muted" style="text-align:center;margin:auto;">ابدأ بتحية محترمة وأسئلة واضحة حول التوقعات الأسرية والعملية.</div>
+        <% } %>
+        <% messages.forEach(m => { const isMe = Number(m.senderId) === Number(currentUser.id); %>
+          <div class="msg-row <%= isMe ? 'me' : 'other' %>" data-id="<%= m.id %>">
+            <div class="msg-bubble <%= m.isFlagged ? 'flagged' : '' %>"><%= m.text %></div>
+            <div class="msg-meta">
+              <span><%= m.time %></span>
+              <% if (m.isFlagged) { %><span style="color:var(--danger);font-weight:700;">⚠ <%= m.flagReason || 'ملاحظة رقابية' %></span><% } %>
+            </div>
           </div>
         <% }) %>
       </div>
 
-      <form class="chat-form" onsubmit="sendMessage(event)">
-        <input type="text" id="msgInput" placeholder="اكتب رسالتك إلى <%= targetUser.name %>..." required autocomplete="off">
-        <button type="submit" id="sendBtn" class="btn btn-primary">إرسال ➤</button>
+      <form class="chat-foot" id="chatForm">
+        <input id="chatInput" type="text" placeholder="اكتب رسالتك هنا..." maxlength="1500" autocomplete="off" required>
+        <button class="btn btn-primary" type="submit" id="chatSendBtn">إرسال</button>
       </form>
-    </div>
+    </section>
   </main>
 
   <script>
-    const targetId = "<%= targetUser.id %>";
-    const targetName = "<%= targetUser.name %>";
-    const currentUserName = "<%= currentUser.name %>";
-    const isRealUser = "<%= targetUser.isRealUser ? 'true' : 'false' %>" === "true";
-    const box = document.getElementById('chatMessages');
-    box.scrollTop = box.scrollHeight;
+    (function () {
+      const partnerId = <%= Number(partner.id) %>;
+      const myId = <%= Number(currentUser.id) %>;
+      const body = document.getElementById('chatBody');
+      const form = document.getElementById('chatForm');
+      const input = document.getElementById('chatInput');
+      const sendBtn = document.getElementById('chatSendBtn');
+      const warnBox = document.getElementById('modWarning');
+      const seen = new Set();
 
-    async function sendMessage(e) {
-      e.preventDefault();
-      const input = document.getElementById('msgInput');
-      const btn = document.getElementById('sendBtn');
-      const text = input.value.trim();
-      if (!text) return;
+      document.querySelectorAll('.msg-row[data-id]').forEach(el => seen.add(String(el.dataset.id)));
+      body.scrollTop = body.scrollHeight;
 
-      appendMessage(currentUserName, text, 'msg-mine');
-      input.value = '';
-      btn.disabled = true;
-      btn.innerText = isRealUser ? 'جاري الإرسال...' : 'يكتب...';
+      function appendMsg(m) {
+        if (m.id && seen.has(String(m.id))) return;
+        if (m.id) seen.add(String(m.id));
+        const hint = document.getElementById('emptyHint');
+        if (hint) hint.remove();
 
-      try {
-        const res = await fetch(`/api/user-chat/${targetId}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text })
-        });
-        const data = await res.json();
-        if (!data.isDirectRealUser && data.reply) {
-          appendMessage(targetName, data.reply, 'msg-theirs');
+        const isMe = Number(m.senderId) === myId;
+        const row = document.createElement('div');
+        row.className = 'msg-row ' + (isMe ? 'me' : 'other');
+        row.dataset.id = m.id || '';
+
+        const bub = document.createElement('div');
+        bub.className = 'msg-bubble' + (m.isFlagged ? ' flagged' : '');
+        bub.textContent = m.text || '';
+
+        const meta = document.createElement('div');
+        meta.className = 'msg-meta';
+        const tm = document.createElement('span');
+        tm.textContent = m.time || '';
+        meta.appendChild(tm);
+        if (m.isFlagged) {
+          const fl = document.createElement('span');
+          fl.style.cssText = 'color:#b43c3c;font-weight:700;';
+          fl.textContent = '⚠ ' + (m.flagReason || 'ملاحظة رقابية');
+          meta.appendChild(fl);
         }
-      } catch {
-        appendMessage(targetName, 'حدث خطأ في الاتصال، حاول مرة أخرى.', 'msg-theirs');
-      } finally {
-        btn.disabled = false;
-        btn.innerText = 'إرسال ➤';
+
+        row.appendChild(bub);
+        row.appendChild(meta);
+        body.appendChild(row);
+        body.scrollTop = body.scrollHeight;
       }
-    }
 
-    function appendMessage(sender, text, cls) {
-      const div = document.createElement('div');
-      div.className = `msg-bubble ${cls}`;
-      div.innerHTML = `<strong style="display:block; font-size:0.78rem; opacity:0.85; margin-bottom:2px;">${sender}</strong><span>${text.replace(/\n/g, '<br>')}</span>`;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        sendBtn.disabled = true;
+        try {
+          const res = await fetch('/api/user-chat/' + partnerId, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+          });
+          const data = await res.json();
+          if (res.ok && data.message) {
+            appendMsg(data.message);
+            input.value = '';
+            if (data.warning) {
+              warnBox.style.display = 'block';
+              warnBox.textContent = data.warning;
+            }
+          } else {
+            warnBox.style.display = 'block';
+            warnBox.textContent = data.error || 'تعذر إرسال الرسالة.';
+          }
+        } catch {
+          warnBox.style.display = 'block';
+          warnBox.textContent = 'تعذر الاتصال بالخادم.';
+        } finally {
+          sendBtn.disabled = false;
+          input.focus();
+        }
+      });
 
-    if (isRealUser) {
-      let lastCount = Number("<%= messages.length %>");
       setInterval(async () => {
         try {
-          const res = await fetch(`/api/direct-messages/${targetId}`);
+          const res = await fetch('/api/user-chat/' + partnerId);
+          if (!res.ok) return;
           const data = await res.json();
-          if (data.messages && data.messages.length > lastCount) {
-            box.innerHTML = '';
-            data.messages.forEach(m => {
-              appendMessage(m.sender, m.text, m.sender === currentUserName ? 'msg-mine' : 'msg-theirs');
-            });
-            lastCount = data.messages.length;
-          }
-        } catch (e) {}
-      }, 3000);
-    }
+          if (Array.isArray(data.messages)) data.messages.forEach(appendMsg);
+        } catch {}
+      }, 4500);
+    })();
   </script>
-
-  <%- include('partials/widgets') %>
 </body>
 </html>

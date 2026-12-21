@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مراكز الإرشاد الأسري — مودة تك</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <%- include('partials/navbar') %>
+
+  <main class="container">
+    <div class="section-head">
+      <div>
+        <h1>مراكز الإرشاد الأسري وجلسات ما قبل الزواج</h1>
+        <p class="muted" style="margin:2px 0 0;">احجز جلسة أونلاين مع مستشار معتمد ويتم توليد رابط اجتماع مرئي خاص تلقائياً.</p>
+      </div>
+    </div>
+
+    <% if (msg) { %><div class="alert alert-ok"><%= msg %></div><% } %>
+    <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
+
+    <section class="card" style="margin-bottom:18px;">
+      <form method="GET" action="/counseling" class="grid-3" style="align-items:end;">
+        <div class="field">
+          <label for="cQ">ابحث باسم المستشار أو المركز أو التخصص</label>
+          <input id="cQ" name="q" type="text" value="<%= filters.q %>" placeholder="بحث...">
+        </div>
+        <div class="field">
+          <label for="cGov">المحافظة</label>
+          <select id="cGov" name="governorate">
+            <option value="">كل المحافظات</option>
+            <% Object.keys(governorateCities || {}).forEach(gov => { %>
+              <option value="<%= gov %>" <%= filters.governorate === gov ? 'selected' : '' %>><%= gov %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" type="submit">تصفية</button>
+          <a class="btn btn-outline" href="/counseling">الكل</a>
+        </div>
+      </form>
+    </section>
+
+    <% if (currentUser && myBookings.length) { %>
+      <section class="card" style="margin-bottom:20px;">
+        <h2 style="margin:0 0 10px;font-size:1.12rem;color:var(--primary);">حجوزاتي الاستشارية (<%= myBookings.length %>)</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>المستشار</th>
+                <th>الموضوع</th>
+                <th>الموعد</th>
+                <th>الحالة</th>
+                <th>الجلسة الأونلاين</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% myBookings.forEach(b => {
+                   const slotLabel = b.slot
+                     ? (b.slot.label || [b.slot.date || b.slot.slotDate || b.slot.day, b.slot.time || b.slot.slotTime || b.slot.startTime].filter(Boolean).join(' — ') || ('موعد #' + b.slot.id))
+                     : '—';
+              %>
+                <tr>
+                  <td><strong><%= b.counselor ? b.counselor.fullName : 'مستشار' %></strong></td>
+                  <td><%= b.topic %></td>
+                  <td><%= slotLabel %></td>
+                  <td><span class="badge <%= b.status === 'confirmed' || b.status === 'completed' ? 'badge-ok' : b.status === 'cancelled' ? 'badge-danger' : 'badge-warn' %>"><%= statusLabels[b.status] || b.status %></span></td>
+                  <td>
+                    <% if (b.meetingLink && b.status !== 'cancelled') { %>
+                      <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="<%= b.meetingLink %>">دخول الجلسة</a>
+                    <% } else { %>—<% } %>
+                  </td>
+                  <td>
+                    <% if (b.status !== 'cancelled' && b.status !== 'completed') { %>
+                      <form method="POST" action="/counseling/bookings/<%= b.id %>/cancel" style="margin:0;">
+                        <button class="btn btn-danger btn-sm" type="submit">إلغاء</button>
+                      </form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    <% } %>
+
+    <% if (!counselors.length) { %>
+      <div class="empty-state">لا يوجد مستشارون مطابقون لخيارات البحث الحالية.</div>
+    <% } else { %>
+      <section class="grid-3">
+        <% counselors.forEach(c => {
+             const fee = c.sessionFee ?? c.sessionPrice ?? c.price ?? null;
+        %>
+          <article class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div class="badges" style="margin-bottom:6px;">
+                <span class="badge badge-ok">معتمد</span>
+                <span class="badge"><%= c.governorate %></span>
+                <% if (fee != null) { %><span class="badge badge-gold"><%= fee %> ج.م / جلسة</span><% } %>
+              </div>
+              <h3 style="margin:0;color:var(--primary);"><%= c.fullName || c.name %></h3>
+              <div class="muted" style="font-size:.84rem;"><%= c.centerName || 'مركز إرشاد أسري' %> • <%= c.specialty || 'تأهيل وتوافق' %></div>
+            </div>
+
+            <p style="margin:0;font-size:.88rem;color:#394b45;"><%= c.bio || c.description || 'متخصص في الإرشاد الأسري وحل الخلافات وتأهيل المقبلين على الزواج.' %></p>
+
+            <% if (currentUser) { %>
+              <% if (c.availableSlots && c.availableSlots.length) { %>
+                <form method="POST" action="/counseling/book" style="display:grid;gap:8px;margin-top:auto;">
+                  <input type="hidden" name="counselorId" value="<%= c.id %>">
+                  <div class="field">
+                    <label>اختر موعداً متاحاً</label>
+                    <select name="slotId" required>
+                      <% c.availableSlots.forEach(s => {
+                           const lbl = s.label || [s.date || s.slotDate || s.day, s.time || s.slotTime || s.startTime].filter(Boolean).join(' — ') || ('موعد #' + s.id);
+                      %>
+                        <option value="<%= s.id %>"><%= lbl %></option>
+                      <% }) %>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>موضوع الاستشارة</label>
+                    <input name="topic" type="text" maxlength="200" placeholder="توافق، اتفاق مالي، تواصل أسري...">
+                  </div>
+                  <button class="btn btn-primary btn-sm" type="submit">تأكيد حجز الجلسة</button>
+                </form>
+              <% } else { %>
+                <div class="badge badge-warn" style="margin-top:auto;justify-content:center;">لا توجد مواعيد متاحة حالياً</div>
+              <% } %>
+            <% } else { %>
+              <a class="btn btn-outline btn-sm" style="margin-top:auto;" href="/login">سجّل دخولك للحجز</a>
+            <% } %>
+          </article>
+        <% }) %>
+      </section>
+    <% } %>
+  </main>
+
+  <%- include('partials/widgets') %>
+</body>
+</html>

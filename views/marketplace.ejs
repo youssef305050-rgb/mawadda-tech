@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>سوق خدمات الزواج والمأذونين — مودة تك</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <%- include('partials/navbar') %>
+
+  <main class="container">
+    <div class="section-head">
+      <div>
+        <h1>سوق خدمات الزواج والمأذونين الشرعيين</h1>
+        <p class="muted" style="margin:2px 0 0;">جهات معتمدة بخصومات خاصة لأعضاء مودة — احجز مبدئياً واطلع على التقييمات.</p>
+      </div>
+    </div>
+
+    <% if (msg) { %><div class="alert alert-ok"><%= msg %></div><% } %>
+    <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
+
+    <section class="card" style="margin-bottom:18px;">
+      <form method="GET" action="/marketplace" class="grid-4" style="align-items:end;">
+        <div class="field">
+          <label for="mQ">بحث</label>
+          <input id="mQ" name="q" type="text" value="<%= filters.q %>" placeholder="قاعة، مأذون، مصور...">
+        </div>
+        <div class="field">
+          <label for="mCat">التصنيف</label>
+          <select id="mCat" name="category">
+            <option value="all" <%= filters.category === 'all' ? 'selected' : '' %>>كل التصنيفات</option>
+            <% Object.entries(categoryLabels || {}).forEach(([k, lbl]) => { %>
+              <option value="<%= k %>" <%= filters.category === k ? 'selected' : '' %>><%= lbl %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="field">
+          <label for="mGov">المحافظة</label>
+          <select id="mGov" name="governorate">
+            <option value="">كل المحافظات</option>
+            <% Object.keys(governorateCities || {}).forEach(gov => { %>
+              <option value="<%= gov %>" <%= filters.governorate === gov ? 'selected' : '' %>><%= gov %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;align-items:end;">
+          <div class="field" style="flex:1;">
+            <label for="mPrice">أقصى بداية سعر</label>
+            <input id="mPrice" name="maxPrice" type="number" min="0" value="<%= filters.maxPrice %>" placeholder="ج.م">
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit">تصفية</button>
+        </div>
+      </form>
+    </section>
+
+    <% if (currentUser && myBookings.length) { %>
+      <section class="card" style="margin-bottom:20px;">
+        <h2 style="margin:0 0 10px;font-size:1.12rem;color:var(--primary);">طلبات الحجز الخاصة بي (<%= myBookings.length %>)</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>الجهة</th><th>التاريخ المطلوب</th><th>الميزانية</th><th>الحالة</th><th>ملاحظات</th></tr>
+            </thead>
+            <tbody>
+              <% myBookings.forEach(b => { %>
+                <tr>
+                  <td><strong><%= b.provider ? b.provider.name : 'جهة' %></strong></td>
+                  <td><%= b.preferredDate %></td>
+                  <td><%= b.budgetEstimate %> ج.م</td>
+                  <td><span class="badge <%= b.status === 'confirmed' ? 'badge-ok' : b.status === 'rejected' ? 'badge-danger' : 'badge-warn' %>"><%= statusLabels[b.status] || b.status %></span></td>
+                  <td><%= b.notes || '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    <% } %>
+
+    <% if (!providers.length) { %>
+      <div class="empty-state">لا توجد خدمات مطابقة لخيارات البحث الحالية.</div>
+    <% } else { %>
+      <section class="grid-3">
+        <% providers.forEach(p => { %>
+          <article class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div class="badges" style="margin-bottom:6px;">
+                <span class="badge"><%= p.categoryLabel %></span>
+                <% if (p.isVerified) { %><span class="badge badge-ok">✔ معتمد</span><% } %>
+                <% if (Number(p.discountPct) > 0) { %><span class="badge badge-gold">خصم <%= p.discountPct %>%</span><% } %>
+              </div>
+              <h3 style="margin:0;color:var(--primary);"><%= p.name %></h3>
+              <div class="muted" style="font-size:.82rem;">📍 <%= p.governorate %><%= p.city && p.city !== p.governorate ? (' - ' + p.city) : '' %> • ★ <%= Number(p.ratingAvg || 5).toFixed(1) %></div>
+            </div>
+
+            <p style="margin:0;font-size:.88rem;color:#394b45;"><%= p.description || 'خدمة موثقة لأعضاء منصة مودة.' %></p>
+
+            <div class="kv-grid" style="margin-top:0;">
+              <div class="kv">
+                <span>السعر التقديري</span>
+                <strong><%= p.discountedMin %> - <%= p.priceMax || p.priceMin %> ج.م</strong>
+              </div>
+              <div class="kv">
+                <span>التواصل</span>
+                <strong><%= p.phone %></strong>
+              </div>
+            </div>
+            <% if (p.licenseNumber) { %>
+              <div class="muted" style="font-size:.78rem;">رقم الترخيص: <%= p.licenseNumber %></div>
+            <% } %>
+
+            <% if (currentUser) { %>
+              <div style="display:flex;gap:8px;margin-top:auto;">
+                <button class="btn btn-primary btn-sm open-book-btn" style="flex:1;" type="button" data-id="<%= p.id %>" data-name="<%= p.name %>" data-min="<%= p.discountedMin %>">حجز مبدئي</button>
+                <button class="btn btn-outline btn-sm open-rev-btn" type="button" data-id="<%= p.id %>" data-name="<%= p.name %>">تقييم</button>
+              </div>
+            <% } else { %>
+              <a class="btn btn-outline btn-sm" style="margin-top:auto;" href="/login">سجّل دخولك للحجز</a>
+            <% } %>
+
+            <% if (p.reviews && p.reviews.length) { %>
+              <div style="border-top:1px solid var(--border);padding-top:8px;font-size:.8rem;display:grid;gap:4px;">
+                <% p.reviews.slice(0, 2).forEach(r => { %>
+                  <div><strong><%= r.userName %></strong> (★<%= r.rating %>): <span class="muted"><%= r.comment || 'تقييم إيجابي' %></span></div>
+                <% }) %>
+              </div>
+            <% } %>
+          </article>
+        <% }) %>
+      </section>
+    <% } %>
+  </main>
+
+  <!-- Modal الحجز المبدئي -->
+  <div class="modal-backdrop" id="bookModal">
+    <div class="modal-box">
+      <div class="section-head" style="margin-bottom:10px;">
+        <h3 style="margin:0;" id="bookTitle">حجز مبدئي</h3>
+        <button class="btn btn-outline btn-sm" type="button" id="closeBookModal">×</button>
+      </div>
+      <form method="POST" action="/marketplace/book" style="display:grid;gap:12px;">
+        <input type="hidden" name="providerId" id="bookProviderId">
+        <div class="field">
+          <label for="bookDate">التاريخ المناسب</label>
+          <input id="bookDate" name="preferredDate" type="date" required>
+        </div>
+        <div class="field">
+          <label for="bookBudget">الميزانية التقديرية (ج.م)</label>
+          <input id="bookBudget" name="budgetEstimate" type="number" min="0" required>
+        </div>
+        <div class="field">
+          <label for="bookNotes">ملاحظات أو تفاصيل إضافية</label>
+          <textarea id="bookNotes" name="notes" maxlength="400" placeholder="عدد الحضور، المكان، التوقيت..."></textarea>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">إرسال طلب الحجز</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal التقييم -->
+  <div class="modal-backdrop" id="revModal">
+    <div class="modal-box">
+      <div class="section-head" style="margin-bottom:10px;">
+        <h3 style="margin:0;" id="revTitle">إضافة تقييم</h3>
+        <button class="btn btn-outline btn-sm" type="button" id="closeRevModal">×</button>
+      </div>
+      <form id="revForm" method="POST" action="/marketplace/0/review" style="display:grid;gap:12px;">
+        <div class="field">
+          <label for="revRating">التقييم (من 1 إلى 5)</label>
+          <select id="revRating" name="rating">
+            <option value="5">★★★★★ — ممتاز</option>
+            <option value="4">★★★★ — جيد جداً</option>
+            <option value="3">★★★ — جيد</option>
+            <option value="2">★★ — مقبول</option>
+            <option value="1">★ — ضعيف</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="revComment">رأيك في الخدمة</label>
+          <textarea id="revComment" name="comment" maxlength="300" placeholder="اكتب تجربتك..."></textarea>
+        </div>
+        <button class="btn btn-gold btn-block" type="submit">حفظ التقييم</button>
+      </form>
+    </div>
+  </div>
+
+  <%- include('partials/widgets') %>
+
+  <script>
+    (function () {
+      const bm = document.getElementById('bookModal');
+      const rm = document.getElementById('revModal');
+      document.querySelectorAll('.open-book-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('bookProviderId').value = btn.dataset.id;
+          document.getElementById('bookTitle').textContent = 'حجز مبدئي — ' + btn.dataset.name;
+          document.getElementById('bookBudget').value = btn.dataset.min || '';
+          bm.classList.add('open');
+        });
+      });
+      document.querySelectorAll('.open-rev-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('revForm').action = '/marketplace/' + btn.dataset.id + '/review';
+          document.getElementById('revTitle').textContent = 'تقييم — ' + btn.dataset.name;
+          rm.classList.add('open');
+        });
+      });
+      document.getElementById('closeBookModal').addEventListener('click', () => bm.classList.remove('open'));
+      document.getElementById('closeRevModal').addEventListener('click', () => rm.classList.remove('open'));
+      bm.addEventListener('click', e => { if (e.target === bm) bm.classList.remove('open'); });
+      rm.addEventListener('click', e => { if (e.target === rm) rm.classList.remove('open'); });
+    })();
+  </script>
+</body>
+</html>

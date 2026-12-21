@@ -1,243 +1,144 @@
-<!-- نافذة الفيديو التوضيحي بالصوت البشري المتزامن -->
-<div class="modal-overlay" id="videoTourModal">
-  <div class="modal-card" style="max-width:720px;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3 style="color:var(--primary);">🎬 فيديو تعريفي: طريقة استخدام منصة مودة تك</h3>
-      <button onclick="closeVideoTour()" class="btn btn-outline" style="padding:4px 12px;">✕ إغلاق</button>
-    </div>
-
-    <div class="video-player-sim" id="tourScreen" style="min-height:280px; border:1px solid #334155;">
-      <div style="position:absolute; top:14px; right:16px; display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.1); padding:4px 12px; border-radius:999px; font-size:0.78rem;">
-        <span style="width:8px; height:8px; background:#10b981; border-radius:50%; display:inline-block;"></span>
-        <span id="tourBadge">المشهد 1 من 4</span>
-      </div>
-
-      <div id="tourVisual" style="font-size:3rem; margin:10px 0; transition:transform 0.4s ease;">🪪</div>
-      <h3 id="tourTitle" style="font-size:1.3rem; margin-bottom:10px; color:#fde68a;">1. إنشاء ملفك الشخصي ورقم عضويتك</h3>
-      <p id="tourDesc" style="color:#e2e8f0; max-width:540px; font-size:0.98rem; line-height:1.7;">
-        أهلاً بك في منصة مودة تك. للبدء، سجّل بياناتك واختر محافظتك ومدينتك ونوع الشريك المطلوب ليمنحك النظام رقم عضوية موثق فوراً.
-      </p>
-
-      <!-- شريط تقدم الفيديو -->
-      <div style="position:absolute; bottom:0; left:0; right:0; height:6px; background:rgba(255,255,255,0.15);">
-        <div id="tourProgressBar" style="height:100%; width:0%; background:#d97706; transition:width 0.15s linear;"></div>
-      </div>
-    </div>
-
-    <audio id="tourAudioPlayer" src="/audio/tour.m4a" preload="auto"></audio>
-
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px;">
-      <div style="display:flex; gap:8px;">
-        <button onclick="togglePlayPause()" class="btn btn-primary" id="playPauseBtn">⏸ إيقاف مؤقت</button>
-        <button onclick="toggleVoiceMute()" class="btn btn-outline" id="muteVoiceBtn">🔊 الصوت مفعل</button>
-      </div>
-
-      <div style="display:flex; gap:8px;">
-        <button onclick="prevSlide()" class="btn btn-outline">◀ السابق</button>
-        <button onclick="nextSlide()" class="btn btn-outline" id="nextSlideBtn">التالي ▶</button>
-      </div>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span>© <%= new Date().getFullYear() %> مودة تك — منصة زواج ذكية وآمنة بإشراف عائلي وتوثيق رسمي</span>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+      <a href="/counseling">الإرشاد الأسري</a>
+      <a href="/marketplace">الخدمات والمأذونون</a>
+      <a href="/guardian">بوابة ولي الأمر</a>
+      <a href="/admin">لوحة الإدارة</a>
+      <span class="muted">حالة القاعدة: <%= (dbStatus && dbStatus.mode) ? dbStatus.mode : 'local' %></span>
     </div>
   </div>
-</div>
+</footer>
 
-<!-- زر المساعد الذكي العائم القابل للإلغاء -->
-<div class="floating-bot-launcher" id="botLauncherWrapper">
-  <button class="bot-fab" onclick="toggleBotWindow()">
-    <span>🤖</span>
-    <span>اسأل أستاذ كريم</span>
-  </button>
-  <button class="bot-dismiss-btn" title="إخفاء المساعد الذكي" onclick="dismissBotCompletely()">✕</button>
-</div>
+<button class="ai-fab" type="button" id="aiFabBtn">
+  <span>🤖</span><span>المستشار الذكي</span>
+</button>
 
-<!-- نافذة الشات العائمة للمساعد الذكي -->
-<div class="floating-bot-window" id="floatingBotWin">
-  <div class="bot-win-header">
+<aside class="ai-drawer" id="aiDrawer" aria-label="المستشار الذكي">
+  <div class="ai-head">
     <div>
-      <strong style="font-size:0.95rem;">أستاذ كريم - مستشار مودة 🤖</strong>
-      <div style="font-size:0.72rem; opacity:0.85;">متصل الآن لمساعدتك في الاختيار</div>
+      <strong>المستشار الذكي لمنصة مودة</strong>
+      <div style="font-size:.72rem;opacity:.85;">ترشيحات توافق وإرشاد أسري فوري</div>
     </div>
-    <button onclick="toggleBotWindow()" style="background:none; border:none; color:#fff; font-size:1.1rem; cursor:pointer;">✕</button>
+    <div style="display:flex;gap:6px;">
+      <% if (currentUser) { %>
+        <button type="button" id="aiClearBtn" style="background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;padding:4px 8px;cursor:pointer;font-size:.76rem;">مسح</button>
+      <% } %>
+      <button type="button" id="aiCloseBtn" style="background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;padding:4px 9px;cursor:pointer;font-weight:700;">×</button>
+    </div>
   </div>
 
-  <div class="bot-win-body" id="floatBotMessages">
-    <div class="msg-bubble msg-theirs" style="max-width:90%; font-size:0.85rem;">
-      أهلاً بك! أنا أستاذ كريم. قولي مواصفات شريك حياتك أو اسألني عن أي عضو وسأرشح لك الأنسب فوراً.
-    </div>
+  <div class="ai-msgs" id="aiMsgs">
+    <% if (!currentUser) { %>
+      <div class="ai-bubble assistant">أهلاً بك في منصة مودة! سجّل دخولك أو أنشئ حساباً جديداً لتفعيل المستشار الذكي واستعراض ترشيحات التوافق المخصصة لك.</div>
+      <a href="/login" class="btn btn-primary btn-sm" style="align-self:center;margin-top:6px;">تسجيل الدخول</a>
+    <% } else { %>
+      <div class="ai-bubble assistant">أهلاً <%= currentUser.name.split(' ')[0] %>! اسألني عن نسب التوافق، الأسئلة المناسبة لفترة التعارف، أو اطلب ترشيح أنسب الأعضاء لك.</div>
+    <% } %>
   </div>
 
-  <form class="chat-form" style="padding:10px;" onsubmit="sendFloatBot(event)">
-    <input type="text" id="floatBotInput" placeholder="اكتب سؤالك هنا..." required autocomplete="off" style="font-size:0.85rem; padding:8px 12px;">
-    <button type="submit" id="floatBotBtn" class="btn btn-primary" style="padding:8px 14px;">إرسال</button>
-  </form>
-</div>
+  <% if (currentUser) { %>
+    <form class="ai-form" id="aiForm">
+      <input type="text" id="aiInput" placeholder="اكتب سؤالك للمستشار..." maxlength="800" autocomplete="off" required>
+      <button class="btn btn-primary btn-sm" type="submit" id="aiSendBtn">إرسال</button>
+    </form>
+  <% } %>
+</aside>
 
 <script>
-  // نسب نهاية كل مشهد بناءً على طول النص المنطوق الفعلي في الصوت
-  const tourSlides = [
-    {
-      endRatio: 0.36,
-      badge: 'المشهد 1 من 4',
-      icon: '🪪',
-      title: '1. إنشاء ملفك الشخصي ورقم عضويتك',
-      desc: 'أهلاً بك في منصة مودة تك. للبدء، سجّل بياناتك واختر محافظتك ومدينتك ونوع الشريك المطلوب ليمنحك النظام رقم عضوية موثق فوراً.'
-    },
-    {
-      endRatio: 0.66,
-      badge: 'المشهد 2 من 4',
-      icon: '📊',
-      title: '2. خوارزمية التوافق الذكية والبحث الدقيق',
-      desc: 'يقوم النظام بحساب نسبة التوافق المئوية بينك وبين الأعضاء تلقائياً، مع إمكانية البحث برقم العضوية أو المدينة أو الوظيفة.'
-    },
-    {
-      endRatio: 0.84,
-      badge: 'المشهد 3 من 4',
-      icon: '👤',
-      title: '3. تصفح الملف الشخصي الكامل للعضو',
-      desc: 'افتح الصفحة الشخصية لأي عضو للاطلاع على كافة بياناته وطباعه وتفاصيل التوافق قبل بدء المحادثة.'
-    },
-    {
-      endRatio: 1.0,
-      badge: 'المشهد 4 من 4',
-      icon: '💬🤖',
-      title: '4. المحادثة المباشرة والمستشار الذكي',
-      desc: 'ابدأ محادثة شات فورية وآمنة مع العضو من صفحته، أو استعن بالمساعد الذكي أستاذ كريم ليرشح لك شريك الحياة الأنسب.'
-    }
-  ];
+  (function () {
+    const fab = document.getElementById('aiFabBtn');
+    const drawer = document.getElementById('aiDrawer');
+    const closeBtn = document.getElementById('aiCloseBtn');
+    const clearBtn = document.getElementById('aiClearBtn');
+    const msgsBox = document.getElementById('aiMsgs');
+    const form = document.getElementById('aiForm');
+    const input = document.getElementById('aiInput');
+    const sendBtn = document.getElementById('aiSendBtn');
+    const isLoggedIn = <%= currentUser ? 'true' : 'false' %>;
+    const autoOpen = <%= (typeof openBot !== 'undefined' && openBot) ? 'true' : 'false' %>;
+    let historyLoaded = false;
 
-  let currentSlide = 0;
-  const audioEl = document.getElementById('tourAudioPlayer');
-
-  function updateSlideUI(idx) {
-    currentSlide = idx;
-    const s = tourSlides[currentSlide];
-    document.getElementById('tourBadge').innerText = s.badge;
-    document.getElementById('tourVisual').innerText = s.icon;
-    document.getElementById('tourTitle').innerText = s.title;
-    document.getElementById('tourDesc').innerText = s.desc;
-    document.getElementById('nextSlideBtn').innerText = currentSlide === tourSlides.length - 1 ? 'إنهاء ✓' : 'التالي ▶';
-  }
-
-  audioEl.addEventListener('timeupdate', () => {
-    if (!audioEl.duration) return;
-    const ratio = audioEl.currentTime / audioEl.duration;
-    document.getElementById('tourProgressBar').style.width = `${ratio * 100}%`;
-
-    const targetSlide = tourSlides.findIndex(s => ratio <= s.endRatio);
-    const validIndex = targetSlide === -1 ? 3 : targetSlide;
-    if (validIndex !== currentSlide) {
-      updateSlideUI(validIndex);
-    }
-  });
-
-  audioEl.addEventListener('ended', () => {
-    document.getElementById('playPauseBtn').innerText = '🔄 إعادة التشغيل';
-  });
-
-  function openVideoTour() {
-    updateSlideUI(0);
-    document.getElementById('tourProgressBar').style.width = '0%';
-    document.getElementById('videoTourModal').style.display = 'flex';
-    audioEl.currentTime = 0;
-    audioEl.play().catch(() => {});
-    document.getElementById('playPauseBtn').innerText = '⏸ إيقاف مؤقت';
-  }
-
-  function closeVideoTour() {
-    document.getElementById('videoTourModal').style.display = 'none';
-    audioEl.pause();
-  }
-
-  function togglePlayPause() {
-    const btn = document.getElementById('playPauseBtn');
-    if (audioEl.paused) {
-      if (audioEl.ended) {
-        audioEl.currentTime = 0;
-        updateSlideUI(0);
+    function addBubble(role, text, recs) {
+      const div = document.createElement('div');
+      div.className = 'ai-bubble ' + (role === 'user' ? 'user' : 'assistant');
+      div.textContent = text;
+      if (Array.isArray(recs) && recs.length) {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-top:8px;border-top:1px solid #e2ebe6;padding-top:6px;';
+        recs.forEach(r => {
+          const a = document.createElement('a');
+          a.href = '/profile/' + r.id;
+          a.style.cssText = 'font-size:.8rem;font-weight:700;color:#1f4d3f;';
+          a.textContent = `← ${r.name} (${r.score}% توافق) — ${r.city}`;
+          wrap.appendChild(a);
+        });
+        div.appendChild(wrap);
       }
-      audioEl.play();
-      btn.innerText = '⏸ إيقاف مؤقت';
-    } else {
-      audioEl.pause();
-      btn.innerText = '▶ تشغيل';
+      msgsBox.appendChild(div);
+      msgsBox.scrollTop = msgsBox.scrollHeight;
     }
-  }
 
-  function toggleVoiceMute() {
-    audioEl.muted = !audioEl.muted;
-    document.getElementById('muteVoiceBtn').innerText = audioEl.muted ? '🔇 الصوت مكتوم' : '🔊 الصوت مفعل';
-  }
-
-  function nextSlide() {
-    if (currentSlide < tourSlides.length - 1) {
-      const startRatio = tourSlides[currentSlide].endRatio;
-      updateSlideUI(currentSlide + 1);
-      if (audioEl.duration) audioEl.currentTime = startRatio * audioEl.duration;
-    } else {
-      closeVideoTour();
+    async function loadHistory() {
+      if (!isLoggedIn || historyLoaded) return;
+      historyLoaded = true;
+      try {
+        const res = await fetch('/api/ai-chat/history');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.history) && data.history.length) {
+          msgsBox.innerHTML = '';
+          data.history.forEach(m => addBubble(m.role, m.content));
+        }
+      } catch {}
     }
-  }
 
-  function prevSlide() {
-    if (currentSlide > 0) {
-      const prevIdx = currentSlide - 1;
-      const startRatio = prevIdx === 0 ? 0 : tourSlides[prevIdx - 1].endRatio;
-      updateSlideUI(prevIdx);
-      if (audioEl.duration) audioEl.currentTime = startRatio * audioEl.duration;
+    function openDrawer() {
+      drawer.classList.add('open');
+      loadHistory();
     }
-  }
 
-  // --- منطق المساعد الذكي العائم القابل للإلغاء ---
-  const floatHistory = [];
+    if (fab) fab.addEventListener('click', () => {
+      if (drawer.classList.contains('open')) drawer.classList.remove('open');
+      else openDrawer();
+    });
+    if (closeBtn) closeBtn.addEventListener('click', () => drawer.classList.remove('open'));
+    if (autoOpen) openDrawer();
 
-  function toggleBotWindow() {
-    const win = document.getElementById('floatingBotWin');
-    win.style.display = (win.style.display === 'flex') ? 'none' : 'flex';
-  }
-
-  function dismissBotCompletely() {
-    document.getElementById('floatingBotWin').style.display = 'none';
-    document.getElementById('botLauncherWrapper').style.display = 'none';
-    sessionStorage.setItem('botDismissed', 'true');
-  }
-
-  if (sessionStorage.getItem('botDismissed') === 'true') {
-    document.getElementById('botLauncherWrapper').style.display = 'none';
-  }
-
-  async function sendFloatBot(e) {
-    e.preventDefault();
-    const input = document.getElementById('floatBotInput');
-    const btn = document.getElementById('floatBotBtn');
-    const box = document.getElementById('floatBotMessages');
-    const text = input.value.trim();
-    if (!text) return;
-
-    box.innerHTML += `<div class="msg-bubble msg-mine" style="max-width:85%; font-size:0.85rem;">${text}</div>`;
-    floatHistory.push({ role: 'user', parts: [{ text }] });
-    input.value = '';
-    btn.disabled = true;
-    box.scrollTop = box.scrollHeight;
-
-    try {
-      const res = await fetch('/api/bot-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ history: floatHistory })
+    if (clearBtn) {
+      clearBtn.addEventListener('click', async () => {
+        await fetch('/api/ai-chat/clear', { method: 'POST' });
+        msgsBox.innerHTML = '';
+        addBubble('assistant', 'تم مسح المحادثة. كيف أساعدك الآن؟');
       });
-      const data = await res.json();
-      floatHistory.push({ role: 'model', parts: [{ text: data.reply }] });
-
-      const formatted = data.reply
-        .replace(/\n/g, '<br>')
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\[PROFILE_LINK:(\d+)\]/g, '<br><a href="/profile/$1" class="btn btn-primary" style="padding:4px 10px; font-size:0.78rem; margin-top:6px;">عرض الملف الشخصي 👤</a>');
-
-      box.innerHTML += `<div class="msg-bubble msg-theirs" style="max-width:90%; font-size:0.85rem;">${formatted}</div>`;
-    } catch {
-      box.innerHTML += `<div class="msg-bubble msg-theirs" style="font-size:0.85rem;">حدث خطأ في الاتصال.</div>`;
-    } finally {
-      btn.disabled = false;
-      box.scrollTop = box.scrollHeight;
     }
-  }
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        addBubble('user', text);
+        input.value = '';
+        sendBtn.disabled = true;
+        sendBtn.textContent = '...';
+        try {
+          const res = await fetch('/api/ai-chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: text })
+          });
+          const data = await res.json();
+          if (res.ok && data.reply) addBubble('assistant', data.reply, data.recommendations);
+          else addBubble('assistant', data.error || 'تعذر الرد حالياً، حاول مرة أخرى.');
+        } catch {
+          addBubble('assistant', 'حدث خطأ في الاتصال بالخادم.');
+        } finally {
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'إرسال';
+        }
+      });
+    }
+  })();
 </script>
