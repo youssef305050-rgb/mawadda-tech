@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 
 const db = require('./db/database');
 const sec = require('./services/cryptoService');
@@ -19,6 +20,43 @@ const { GOVERNORATE_CITIES } = require('./data/seedCatalog');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
+
+// إعداد إرسال الإيميل (Gmail OTP عبر nodemailer)
+const mailTransporter =
+  process.env.EMAIL_USER && process.env.EMAIL_PASS
+    ? nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+          user: process.env.EMAIL_USER.trim(),
+          pass: process.env.EMAIL_PASS.trim().replace(/\s+/g, '')
+        }
+      })
+    : null;
+
+async function sendOtpEmail(toEmail, otpCode, userName = 'عضو مودة تك') {
+  if (!mailTransporter || !toEmail) return false;
+  try {
+    await mailTransporter.sendMail({
+      from: `"مودة تك - Mawadda Tech" <${process.env.EMAIL_USER.trim()}>`,
+      to: toEmail,
+      subject: 'رمز التحقق (OTP) — منصة مودة تك',
+      html: `
+        <div dir="rtl" style="font-family:Cairo,Arial,sans-serif;padding:24px;border:1px solid #e2e8e4;border-radius:12px;max-width:480px;margin:auto;background:#ffffff;">
+          <h2 style="color:#1f4d3f;margin-top:0;">أهلاً بك يا ${userName} في مودة تك</h2>
+          <p style="color:#333;font-size:15px;">رمز التحقق الخاص بحسابك هو:</p>
+          <div style="letter-spacing:8px;font-size:32px;font-weight:800;color:#c59b5f;background:#f4f7f5;padding:16px;text-align:center;border-radius:10px;margin:18px 0;">
+            ${otpCode}
+          </div>
+          <p style="color:#666;font-size:13px;margin-bottom:0;">هذا الرمز صالح لمدة <strong>10 دقائق</strong>. لا تشاركه مع أي شخص حفاظاً على أمان حسابك.</p>
+        </div>
+      `
+    });
+    return true;
+  } catch (err) {
+    console.error('OTP Email send error:', err.message);
+    return false;
+  }
+}
 
 // لا يوجد باسورد أدمن ثابت داخل الكود — يُقرأ حصرياً من .env
 const SESSION_COOKIE = 'mw_session';
@@ -451,7 +489,7 @@ app.get('/login', (req, res) => {
 
 app.get('/register', (req, res) => res.redirect('/login?tab=register'));
 
-app.post('/login', authLimiter, (req, res) => {
+app.post('/login', authLimiter, async (req, res) => {
   const mode = req.body.mode === 'register' ? 'register' : 'login';
 
   if (mode === 'login') {
@@ -585,13 +623,14 @@ app.post('/login', authLimiter, (req, res) => {
     isBanned: false
   };
 
-  // توليد رمز OTP مبدئي (بيئة محاكاة واضحة للعرض الجامعي)
+  // توليد رمز OTP وإرساله على Gmail إذا كان مفعّلاً
   const otpCode = sec.generateOtpCode();
+  const emailSent = await sendOtpEmail(email, otpCode, name);
   db.state.otpCodes[newId] = {
     codeHash: sec.sha256(otpCode),
     expiresAt: Date.now() + 10 * 60 * 1000,
     attempts: 0,
-    demoPreview: !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true' ? otpCode : null
+    demoPreview: !emailSent && (!IS_PROD || process.env.ALLOW_DEMO_OTP === 'true') ? otpCode : null
   };
 
   db.saveDatabase();
@@ -612,10 +651,12 @@ app.get('/logout', (req, res) => {
   res.redirect('/login');
 });
 
-// مسارات OTP لتأكيد البريد/الهاتف
-app.post('/api/otp/request', requireAuth, authLimiter, (req, res) => {
+// مسارات OTP لتأكيد البريد الإلكتروني (حقيقي عبر Gmail + Fallback احتياطي)
+app.post('/api/otp/request', requireAuth, authLimiter, async (req, res) => {
   const code = sec.generateOtpCode();
-  const showDemo = !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true';
+  const emailSent = await sendOtpEmail(req.user.email, code, req.user.name);
+  const showDemo = !emailSent && (!IS_PROD || process.env.ALLOW_DEMO_OTP === 'true');
+
   db.state.otpCodes[req.user.id] = {
     codeHash: sec.sha256(code),
     expiresAt: Date.now() + 10 * 60 * 1000,
@@ -626,9 +667,12 @@ app.post('/api/otp/request', requireAuth, authLimiter, (req, res) => {
 
   res.json({
     ok: true,
-    message: showDemo
-      ? `تم توليد رمز التحقق (محاكاة جامعية): ${code}`
-      : 'تم إرسال رمز التحقق إلى وسيلة التواصل المسجلة.',
+    emailSent,
+    message: emailSent
+      ? `تم إرسال رمز التحقق (OTP) إلى بريدك الإلكتروني: ${req.user.email}`
+      : showDemo
+        ? `تم توليد رمز التحقق (محاكاة جامعية): ${code}`
+        : 'تم توليد رمز التحقق، يرجى التحقق من بريدك الإلكتروني.',
     demoCode: showDemo ? code : null
   });
 });
@@ -651,7 +695,7 @@ app.post('/api/otp/verify', requireAuth, authLimiter, (req, res) => {
   delete db.state.otpCodes[req.user.id];
   applyUserUpdate(req.user.id, { emailVerified: true });
   db.saveDatabase();
-  res.json({ ok: true, message: 'تم تأكيد البريد والهاتف بنجاح!' });
+  res.json({ ok: true, message: 'تم تأكيد البريد الإلكتروني بنجاح!' });
 });
 
 // ==========================================
