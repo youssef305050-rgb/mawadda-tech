@@ -566,11 +566,27 @@ app.post('/login', authLimiter, async (req, res) => {
   }
 
   const allUsers = db.getAllUsers();
-  if (allUsers.some(u => u.email && u.email.toLowerCase() === email)) {
-    return res.redirect('/login?tab=register&error=' + encodeURIComponent('البريد الإلكتروني مسجل بالفعل.'));
+  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedPhone = phone.trim();
+
+  const dupEmailUser = allUsers.find(
+    u => u.email && String(u.email).trim().toLowerCase() === normalizedEmail
+  );
+  if (dupEmailUser) {
+    return res.redirect(
+      '/login?tab=register&error=' +
+        encodeURIComponent(`البريد الإلكتروني مسجل بالفعل (${dupEmailUser.memberCode} - ${dupEmailUser.name}).`)
+    );
   }
-  if (allUsers.some(u => u.phone && u.phone === phone)) {
-    return res.redirect('/login?tab=register&error=' + encodeURIComponent('رقم الموبايل مسجل بالفعل.'));
+
+  const dupPhoneUser = allUsers.find(
+    u => u.phone && String(u.phone).trim() === normalizedPhone
+  );
+  if (dupPhoneUser) {
+    return res.redirect(
+      '/login?tab=register&error=' +
+        encodeURIComponent(`رقم الموبايل مسجل بالفعل (${dupPhoneUser.memberCode} - ${dupPhoneUser.name}).`)
+    );
   }
 
   let avatarPath = null;
@@ -585,8 +601,8 @@ app.post('/login', authLimiter, async (req, res) => {
     id: newId,
     memberCode,
     name,
-    email,
-    phone,
+    email: normalizedEmail,
+    phone: normalizedPhone,
     passwordHash: sec.hashPassword(password),
     gender,
     age,
@@ -621,7 +637,7 @@ app.post('/login', authLimiter, async (req, res) => {
   };
 
   const otpCode = sec.generateOtpCode();
-  const emailSent = await sendOtpEmail(email, otpCode, name);
+  const emailSent = await sendOtpEmail(normalizedEmail, otpCode, name);
   db.state.otpCodes[newId] = {
     codeHash: sec.sha256(otpCode),
     expiresAt: Date.now() + 10 * 60 * 1000,
