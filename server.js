@@ -637,13 +637,22 @@ app.post('/login', authLimiter, async (req, res) => {
   };
 
   const otpCode = sec.generateOtpCode();
-  const emailSent = await sendOtpEmail(normalizedEmail, otpCode, name);
   db.state.otpCodes[newId] = {
     codeHash: sec.sha256(otpCode),
     expiresAt: Date.now() + 10 * 60 * 1000,
     attempts: 0,
-    demoPreview: !emailSent && (!IS_PROD || process.env.ALLOW_DEMO_OTP === 'true') ? otpCode : null
+    demoPreview: !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true' ? otpCode : null
   };
+
+  // إرسال إيميل التحقق في الخلفية بدون تعطيل استجابة التسجيل
+  sendOtpEmail(normalizedEmail, otpCode, name)
+    .then(sent => {
+      if (!sent && db.state.otpCodes[newId] && (!IS_PROD || process.env.ALLOW_DEMO_OTP === 'true')) {
+        db.state.otpCodes[newId].demoPreview = otpCode;
+        db.saveDatabase();
+      }
+    })
+    .catch(err => console.error('Background OTP email error:', err.message));
 
   db.saveDatabase();
   db.syncUserToMySQL(newUser);

@@ -27,7 +27,7 @@
       </div>
 
       <!-- نموذج الدخول -->
-      <form id="loginForm" method="POST" action="/login" style="<%= tab === 'register' ? 'display:none;' : '' %>display:grid;gap:14px;">
+      <form id="loginForm" method="POST" action="/login" style="display:<%= tab === 'register' ? 'none' : 'grid' %>;gap:14px;">
         <input type="hidden" name="mode" value="login">
         <div class="field">
           <label for="identifier">البريد الإلكتروني أو رقم الموبايل أو كود العضو</label>
@@ -41,7 +41,7 @@
       </form>
 
       <!-- نموذج التسجيل -->
-      <form id="registerForm" method="POST" action="/login" style="<%= tab !== 'register' ? 'display:none;' : '' %>display:grid;gap:14px;">
+      <form id="registerForm" method="POST" action="/login" style="display:<%= tab !== 'register' ? 'none' : 'grid' %>;gap:14px;">
         <input type="hidden" name="mode" value="register">
         <input type="hidden" name="avatarBase64" id="regAvatarBase64">
 
@@ -228,6 +228,17 @@
           hint.textContent = 'تم تجهيز الصورة بنجاح.';
         };
         reader.readAsDataURL(file);
+      });
+
+      // منع الضغط المزدوج أثناء الإرسال
+      [loginForm, regForm].forEach(form => {
+        form.addEventListener('submit', () => {
+          const btn = form.querySelector('button[type="submit"]');
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'جاري التنفيذ...';
+          }
+        });
       });
     })();
   </script>
