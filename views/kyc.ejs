@@ -11,86 +11,61 @@
 <body>
   <%- include('partials/navbar') %>
 
-  <main class="narrow">
-    <div class="section-head">
-      <div>
-        <h1>توثيق الهوية الرسمي (KYC)</h1>
-        <p class="muted" style="margin:2px 0 0;">جميع المستندات تُحفظ داخل مجلد محمي خاص بالإدارة ولا تُعرض لأي عضو آخر.</p>
-      </div>
-      <% if (currentUser && currentUser.verified) { %>
-        <span class="badge badge-ok" style="font-size:.88rem;padding:6px 12px;">✔ حسابك موثّق</span>
-      <% } %>
+  <main class="narrow" style="max-width:780px;">
+    <div style="text-align:center;margin-bottom:18px;">
+      <h1 style="margin:0;color:var(--primary);font-size:1.55rem;">توثيق الهوية الرسمي (KYC)</h1>
+      <p class="muted" style="margin:4px 0 0;">جميع المستندات تُحفظ داخل مجلد محمي خاص بالإدارة ولا تُعرض لأي عضو آخر.</p>
     </div>
 
-    <% if (welcome) { %>
-      <div class="alert alert-ok">
-        أهلاً بك في مودة تك! تم إنشاء حسابك بنجاح<% if (newCode) { %> وكود عضويتك هو <strong><%= newCode %></strong><% } %>. أكمل تأكيد رمز OTP ثم ارفع مستندات التوثيق للحصول على الشارة الخضراء.
-      </div>
+    <% if (welcome && newCode) { %>
+      <div class="alert alert-ok">أهلاً بك في مودة تك! تم إنشاء حسابك بنجاح وكود عضويتك هو <strong><%= newCode %></strong>. أكمل تأكيد رمز OTP ثم ارفع مستندات التوثيق للحصول على الشارة الخضراء.</div>
     <% } %>
-    <% if (submitted) { %><div class="alert alert-ok">تم استلام طلب التوثيق بنجاح! سيقوم فريق الإدارة بمراجعته واعتماده.</div><% } %>
+    <% if (submitted) { %><div class="alert alert-ok">تم استلام مستندات التوثيق بنجاح وهي الآن قيد مراجعة الإدارة.</div><% } %>
     <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
 
-    <!-- الخطوة 1: تأكيد OTP -->
-    <section class="card">
-      <div class="section-head" style="margin-bottom:10px;">
-        <h2 style="font-size:1.12rem;">1. تأكيد البريد والهاتف (OTP)</h2>
+    <!-- 1. تأكيد البريد والهاتف (OTP) -->
+    <div class="card" style="padding:20px;margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:1.1rem;color:var(--primary);">1. تأكيد البريد والهاتف (OTP)</h2>
         <% if (currentUser && currentUser.emailVerified) { %>
-          <span class="badge badge-ok">✔ مؤكد</span>
+          <span class="badge badge-ok">مؤكد ✓</span>
         <% } else { %>
           <span class="badge badge-warn">غير مؤكد بعد</span>
         <% } %>
       </div>
 
-      <% if (currentUser && currentUser.emailVerified) { %>
-        <p class="muted" style="margin:0;">تم تأكيد وسيلة التواصل الخاصة بك بنجاح.</p>
-      <% } else { %>
-        <p class="muted" style="margin:0 0 10px;">اضغط «إرسال رمز التحقق» ثم أدخل الرمز المكوّن من 6 أرقام لتفعيل التحقق من حسابك.</p>
-        <div id="otpNotice" class="alert alert-warn" style="<%= otpDemoCode ? '' : 'display:none;' %>">
-          <% if (otpDemoCode) { %>رمز التحقق الحالي (محاكاة جامعية): <strong><%= otpDemoCode %></strong><% } %>
+      <p class="muted" style="margin:0 0 12px;">اضغط لتوليد رمز تحقق جديد أو إرساله إلى بريدك الإلكتروني، ثم أدخل الرمز المكوّن من 6 أرقام لتفعيل التحقق من حسابك.</p>
+
+      <div id="otpDemoBox" class="alert alert-warn" style="display:<%= otpDemoCode ? 'block' : 'none' %>;margin-bottom:12px;">
+        رمز التحقق الحالي (محاكاة جامعية): <strong><%= otpDemoCode || '' %></strong>
+      </div>
+      <div id="otpStatus" class="alert" style="display:none;margin-bottom:12px;"></div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+        <button type="button" class="btn btn-outline" id="btnOtpDemo">توليد رمز تجريبي جديد</button>
+        <button type="button" class="btn btn-primary" id="btnOtpEmail">إرسال الرمز إلى البريد الإلكتروني</button>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
+        <div class="field" style="flex:1;min-width:160px;">
+          <label for="otpInput">رمز OTP</label>
+          <input id="otpInput" type="text" maxlength="6" placeholder="أدخل الرمز (6 أرقام)">
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
-          <button class="btn btn-outline btn-sm" type="button" id="reqOtpBtn">إرسال / تحديث رمز التحقق</button>
-          <div class="field" style="width:190px;">
-            <label for="otpInput">رمز OTP</label>
-            <input id="otpInput" type="text" maxlength="6" placeholder="أدخل الرمز">
-          </div>
-          <button class="btn btn-primary btn-sm" type="button" id="verifyOtpBtn">تأكيد الرمز</button>
+        <button type="button" class="btn btn-primary" id="btnOtpVerify">تأكيد الرمز</button>
+      </div>
+    </div>
+
+    <!-- 2. رفع مستندات توثيق الهوية -->
+    <div class="card" style="padding:20px;">
+      <h2 style="margin:0 0 12px;font-size:1.1rem;color:var(--primary);">2. رفع مستندات توثيق الهوية</h2>
+
+      <% if (latestKyc) { %>
+        <div class="alert <%= latestKyc.status === 'approved' ? 'alert-ok' : latestKyc.status === 'rejected' ? 'alert-err' : 'alert-warn' %>" style="margin-bottom:14px;">
+          حالة آخر طلب توثيق: <strong><%= statusLabels[latestKyc.status] || latestKyc.status %></strong>
+          <% if (latestKyc.adminNotes) { %> — ملاحظة الإدارة: <%= latestKyc.adminNotes %><% } %>
         </div>
-        <div id="otpMsg" class="muted" style="margin-top:8px;font-size:.86rem;font-weight:700;"></div>
       <% } %>
-    </section>
 
-    <!-- حالة آخر طلب توثيق -->
-    <% if (latestKyc) { %>
-      <section class="card">
-        <div class="section-head" style="margin-bottom:10px;">
-          <h2 style="font-size:1.12rem;">آخر طلب توثيق مقدّم</h2>
-          <span class="badge <%= latestKyc.status === 'approved' ? 'badge-ok' : latestKyc.status === 'rejected' ? 'badge-danger' : 'badge-warn' %>">
-            <%= statusLabels[latestKyc.status] || latestKyc.status %>
-          </span>
-        </div>
-        <div class="kv-grid">
-          <div class="kv"><span>آخر 4 أرقام</span><strong>****<%= latestKyc.nationalIdLast4 %></strong></div>
-          <div class="kv"><span>تاريخ الميلاد المستخرج</span><strong><%= latestKyc.extractedBirthDate %></strong></div>
-          <div class="kv"><span>العمر / النوع</span><strong><%= latestKyc.extractedAge %> سنة • <%= latestKyc.extractedGender %></strong></div>
-          <div class="kv"><span>محافظة الميلاد</span><strong><%= latestKyc.extractedGov %></strong></div>
-        </div>
-        <% if (latestKyc.adminNotes) { %>
-          <div class="alert alert-warn" style="margin:12px 0 0;">ملاحظة الإدارة: <%= latestKyc.adminNotes %></div>
-        <% } %>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
-          <% if (latestKyc.idFrontFile) { %><a class="btn btn-outline btn-sm" target="_blank" href="/private/kyc/<%= latestKyc.idFrontFile %>">عرض وجه البطاقة</a><% } %>
-          <% if (latestKyc.idBackFile) { %><a class="btn btn-outline btn-sm" target="_blank" href="/private/kyc/<%= latestKyc.idBackFile %>">عرض ظهر البطاقة</a><% } %>
-          <% if (latestKyc.medicalFile) { %><a class="btn btn-outline btn-sm" target="_blank" href="/private/kyc/<%= latestKyc.medicalFile %>">عرض الشهادة الطبية</a><% } %>
-          <% if (latestKyc.criminalFile) { %><a class="btn btn-outline btn-sm" target="_blank" href="/private/kyc/<%= latestKyc.criminalFile %>">عرض الفيش الجنائي</a><% } %>
-        </div>
-        <p class="muted" style="margin:8px 0 0;font-size:.82rem;">تاريخ التقديم: <%= latestKyc.submittedAt %></p>
-      </section>
-    <% } %>
-
-    <!-- الخطوة 2: رفع المستندات -->
-    <section class="card">
-      <h2 style="margin:0 0 12px;font-size:1.12rem;color:var(--primary);">2. رفع مستندات توثيق الهوية</h2>
       <form id="kycForm" method="POST" action="/kyc" style="display:grid;gap:14px;">
         <input type="hidden" name="idFrontBase64" id="idFrontBase64">
         <input type="hidden" name="idBackBase64" id="idBackBase64">
@@ -107,124 +82,108 @@
           <div class="field">
             <label for="idFrontFile">وجه البطاقة الشخصية (مطلوب)</label>
             <input id="idFrontFile" type="file" accept="image/png,image/jpeg,image/webp" required>
-            <small id="frontHint">الحد الأقصى 1.8 ميجابايت.</small>
+            <small>الحد الأقصى 1.8 ميجابايت</small>
           </div>
           <div class="field">
             <label for="idBackFile">ظهر البطاقة الشخصية (مطلوب)</label>
             <input id="idBackFile" type="file" accept="image/png,image/jpeg,image/webp" required>
-            <small id="backHint">الحد الأقصى 1.8 ميجابايت.</small>
+            <small>الحد الأقصى 1.8 ميجابايت</small>
           </div>
         </div>
 
         <div class="grid-2">
           <div class="field">
-            <label for="medicalFile">شهادة الفحص الطبي للزواج (اختياري)</label>
+            <label for="medicalFile">شهادة الفحص الطبي قبل الزواج (اختياري)</label>
             <input id="medicalFile" type="file" accept="image/png,image/jpeg,image/webp">
-            <small id="medHint">تعزز ثقة الطرف الآخر وتسريع القبول.</small>
           </div>
           <div class="field">
-            <label for="criminalFile">صحيفة الحالة الجنائية (اختياري)</label>
+            <label for="criminalFile">فيش وتشبيه حديث (اختياري)</label>
             <input id="criminalFile" type="file" accept="image/png,image/jpeg,image/webp">
-            <small id="crimHint">تُراجع سرياً من الإدارة فقط.</small>
           </div>
         </div>
 
-        <button class="btn btn-primary" type="submit" id="kycSubmitBtn">إرسال طلب التوثيق للمراجعة</button>
+        <button type="submit" class="btn btn-primary btn-block">إرسال مستندات التوثيق للمراجعة</button>
       </form>
-    </section>
+    </div>
   </main>
 
   <%- include('partials/widgets') %>
 
   <script>
     (function () {
-      const reqBtn = document.getElementById('reqOtpBtn');
-      const verifyBtn = document.getElementById('verifyOtpBtn');
-      const otpInput = document.getElementById('otpInput');
-      const otpNotice = document.getElementById('otpNotice');
-      const otpMsg = document.getElementById('otpMsg');
+      const demoBox = document.getElementById('otpDemoBox');
+      const statusEl = document.getElementById('otpStatus');
 
-      if (reqBtn) {
-        reqBtn.addEventListener('click', async () => {
-          reqBtn.disabled = true;
-          try {
-            const res = await fetch('/api/otp/request', { method: 'POST' });
-            const data = await res.json();
-            if (data.ok) {
-              otpNotice.style.display = 'block';
-              otpNotice.textContent = data.message;
-              otpMsg.textContent = '';
-            } else {
-              otpMsg.textContent = data.error || 'تعذر توليد الرمز.';
-            }
-          } catch {
-            otpMsg.textContent = 'خطأ في الاتصال بالخادم.';
-          } finally {
-            reqBtn.disabled = false;
-          }
-        });
+      function showStatus(msg, isErr) {
+        if (!statusEl) return;
+        statusEl.textContent = msg;
+        statusEl.className = 'alert ' + (isErr ? 'alert-err' : 'alert-ok');
+        statusEl.style.display = 'block';
       }
 
-      if (verifyBtn) {
-        verifyBtn.addEventListener('click', async () => {
-          const code = (otpInput.value || '').trim();
-          if (!code) { otpMsg.textContent = 'أدخل الرمز أولاً.'; return; }
-          verifyBtn.disabled = true;
-          try {
-            const res = await fetch('/api/otp/verify', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ code })
-            });
-            const data = await res.json();
-            if (data.ok) {
-              otpMsg.style.color = '#1f6f4a';
-              otpMsg.textContent = data.message;
-              setTimeout(() => location.reload(), 900);
-            } else {
-              otpMsg.style.color = '#b43c3c';
-              otpMsg.textContent = data.error || 'رمز غير صحيح.';
-            }
-          } catch {
-            otpMsg.textContent = 'خطأ في الاتصال بالخادم.';
-          } finally {
-            verifyBtn.disabled = false;
+      async function requestOtp(channel) {
+        try {
+          const res = await fetch('/api/otp/request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ channel })
+          });
+          const data = await res.json();
+          if (data.demoCode && demoBox) {
+            demoBox.innerHTML = 'رمز التحقق الحالي (محاكاة جامعية): <strong>' + data.demoCode + '</strong>';
+            demoBox.style.display = 'block';
           }
-        });
+          if (data.message) {
+            showStatus(data.message, !data.ok);
+          }
+        } catch (e) {
+          showStatus('حدث خطأ أثناء طلب الرمز، يرجى المحاولة مرة أخرى.', true);
+        }
       }
 
-      function bindFile(inputId, hiddenId, hintId) {
-        const inp = document.getElementById(inputId);
-        const hid = document.getElementById(hiddenId);
-        const hint = document.getElementById(hintId);
-        if (!inp) return;
-        inp.addEventListener('change', () => {
-          const file = inp.files && inp.files[0];
-          if (!file) { hid.value = ''; return; }
-          if (file.size > 1.8 * 1024 * 1024) {
-            hint.textContent = 'حجم الصورة أكبر من 1.8 ميجابايت، اختر صورة أصغر.';
-            inp.value = ''; hid.value = ''; return;
+      document.getElementById('btnOtpDemo')?.addEventListener('click', () => requestOtp('demo'));
+      document.getElementById('btnOtpEmail')?.addEventListener('click', () => requestOtp('email'));
+
+      document.getElementById('btnOtpVerify')?.addEventListener('click', async () => {
+        const code = (document.getElementById('otpInput').value || '').trim();
+        if (!code) { showStatus('يرجى إدخال رمز OTP أولاً.', true); return; }
+        try {
+          const res = await fetch('/api/otp/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code })
+          });
+          const data = await res.json();
+          showStatus(data.message || data.error || 'تم التحقق', !data.ok);
+          if (data.ok) setTimeout(() => location.reload(), 900);
+        } catch (e) {
+          showStatus('تعذر التحقق من الرمز حالياً.', true);
+        }
+      });
+
+      function bindFileToHidden(fileId, hiddenId) {
+        const input = document.getElementById(fileId);
+        const hidden = document.getElementById(hiddenId);
+        if (!input || !hidden) return;
+        input.addEventListener('change', () => {
+          const file = input.files && input.files[0];
+          if (!file) { hidden.value = ''; return; }
+          if (file.size > 4 * 1024 * 1024) {
+            alert('حجم الصورة أكبر من الحد المسموح (4 ميجابايت).');
+            input.value = '';
+            hidden.value = '';
+            return;
           }
           const reader = new FileReader();
-          reader.onload = () => {
-            hid.value = reader.result;
-            hint.textContent = '✔ تم تجهيز الصورة: ' + file.name;
-          };
+          reader.onload = () => { hidden.value = reader.result; };
           reader.readAsDataURL(file);
         });
       }
-      bindFile('idFrontFile', 'idFrontBase64', 'frontHint');
-      bindFile('idBackFile', 'idBackBase64', 'backHint');
-      bindFile('medicalFile', 'medicalBase64', 'medHint');
-      bindFile('criminalFile', 'criminalBase64', 'crimHint');
 
-      const kycForm = document.getElementById('kycForm');
-      kycForm.addEventListener('submit', (e) => {
-        if (!document.getElementById('idFrontBase64').value || !document.getElementById('idBackBase64').value) {
-          e.preventDefault();
-          alert('انتظر ثانية حتى تكتمل قراءة صورتي وجه وظهر البطاقة.');
-        }
-      });
+      bindFileToHidden('idFrontFile', 'idFrontBase64');
+      bindFileToHidden('idBackFile', 'idBackBase64');
+      bindFileToHidden('medicalFile', 'medicalBase64');
+      bindFileToHidden('criminalFile', 'criminalBase64');
     })();
   </script>
 </body>

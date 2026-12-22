@@ -674,27 +674,39 @@ app.get('/logout', (req, res) => {
 });
 
 app.post('/api/otp/request', requireAuth, authLimiter, async (req, res) => {
+  const channel = req.body.channel === 'email' ? 'email' : 'demo';
   const code = sec.generateOtpCode();
-  const emailSent = await sendOtpEmail(req.user.email, code, req.user.name);
-  const showDemo = !emailSent && (!IS_PROD || process.env.ALLOW_DEMO_OTP === 'true');
+  const canShowDemo = !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true';
+
+  let emailSent = false;
+  if (channel === 'email') {
+    emailSent = await sendOtpEmail(req.user.email, code, req.user.name);
+  }
 
   db.state.otpCodes[req.user.id] = {
     codeHash: sec.sha256(code),
     expiresAt: Date.now() + 10 * 60 * 1000,
     attempts: 0,
-    demoPreview: showDemo ? code : null
+    demoPreview: canShowDemo && (!emailSent || channel === 'demo') ? code : null
   };
   db.saveDatabase();
 
+  if (channel === 'email') {
+    return res.json({
+      ok: true,
+      emailSent,
+      message: emailSent
+        ? `تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني: ${req.user.email}`
+        : `تعذر الإرسال إلى البريد (راجع EMAIL_USER و EMAIL_PASS على Railway).${canShowDemo ? ` الرمز التجريبي الحالي: ${code}` : ''}`,
+      demoCode: canShowDemo ? code : null
+    });
+  }
+
   res.json({
     ok: true,
-    emailSent,
-    message: emailSent
-      ? `تم إرسال رمز التحقق (OTP) إلى بريدك الإلكتروني: ${req.user.email}`
-      : showDemo
-        ? `تم توليد رمز التحقق (محاكاة جامعية): ${code}`
-        : 'تم توليد رمز التحقق، يرجى التحقق من بريدك الإلكتروني.',
-    demoCode: showDemo ? code : null
+    emailSent: false,
+    message: `تم تحديث رمز التحقق التجريبي بنجاح: ${code}`,
+    demoCode: canShowDemo ? code : null
   });
 });
 
