@@ -124,8 +124,8 @@ function getAllUsers() {
 
     return {
       ...u,
-      email: u.email || '',
-      phone: u.phone || '',
+      email: u.email ? String(u.email).trim().toLowerCase() : '',
+      phone: u.phone ? String(u.phone).trim() : '',
       emailVerified: ov.emailVerified !== undefined ? ov.emailVerified : Boolean(u.emailVerified || isDemo),
       verified,
       kycStatus: ov.kycStatus || u.kycStatus || (verified ? 'approved' : 'unverified'),
@@ -227,29 +227,40 @@ function logUserLogin(user, ipAddress, eventType = 'login') {
 
 async function deleteUserCompletely(userId) {
   const uid = Number(userId);
+  if (!Number.isInteger(uid) || uid <= 0) return false;
+
+  // استبعاد الحساب نهائياً من القراءة المستقبلية (بما في ذلك حسابات usersData التجريبية)
   if (!Array.isArray(state.deletedUsers)) state.deletedUsers = [];
   if (!state.deletedUsers.includes(uid)) state.deletedUsers.push(uid);
 
-  state.registeredUsers = state.registeredUsers.filter(u => Number(u.id) !== uid);
-  delete state.userOverrides[uid];
-  delete state.guardians[uid];
-  delete state.aiConversations[uid];
-  delete state.otpCodes[uid];
+  // حذف الحساب من registeredUsers وجميع الإعدادات المرتبطة
+  state.registeredUsers = (state.registeredUsers || []).filter(u => Number(u.id) !== uid);
+  if (state.userOverrides) delete state.userOverrides[uid];
+  if (state.guardians) delete state.guardians[uid];
+  if (state.aiConversations) delete state.aiConversations[uid];
+  if (state.otpCodes) delete state.otpCodes[uid];
 
-  state.kycRequests = state.kycRequests.filter(k => Number(k.userId) !== uid);
-  state.vipRequests = state.vipRequests.filter(v => Number(v.userId) !== uid);
-  state.userReports = state.userReports.filter(r => Number(r.reporterId) !== uid && Number(r.targetId) !== uid);
-  state.moderationFlags = state.moderationFlags.filter(f => Number(f.senderId) !== uid);
-  state.counselingBookings = state.counselingBookings.filter(b => Number(b.userId) !== uid);
-  state.serviceBookings = state.serviceBookings.filter(b => Number(b.userId) !== uid);
-  state.serviceReviews = state.serviceReviews.filter(r => Number(r.userId) !== uid);
+  // حذف كل الطلبات والحجوزات والبلاغات والتقييمات الخاصة به
+  state.kycRequests = (state.kycRequests || []).filter(k => Number(k.userId) !== uid);
+  state.vipRequests = (state.vipRequests || []).filter(v => Number(v.userId) !== uid);
+  state.userReports = (state.userReports || []).filter(
+    r => Number(r.reporterId) !== uid && Number(r.targetId) !== uid
+  );
+  state.moderationFlags = (state.moderationFlags || []).filter(f => Number(f.senderId) !== uid);
+  state.counselingBookings = (state.counselingBookings || []).filter(b => Number(b.userId) !== uid);
+  state.serviceBookings = (state.serviceBookings || []).filter(b => Number(b.userId) !== uid);
+  state.serviceReviews = (state.serviceReviews || []).filter(r => Number(r.userId) !== uid);
 
-  Object.keys(state.directMessages).forEach(key => {
-    const parts = key.split('_').map(Number);
-    if (parts.includes(uid)) delete state.directMessages[key];
-  });
+  // حذف محادثاته الخاصة
+  if (state.directMessages) {
+    Object.keys(state.directMessages).forEach(key => {
+      const parts = key.split('_').map(Number);
+      if (parts.includes(uid)) delete state.directMessages[key];
+    });
+  }
 
-  state.registeredUsers.forEach(u => {
+  // فك الحظر عنه من باقي المستخدمين
+  (state.registeredUsers || []).forEach(u => {
     if (Array.isArray(u.blockedUsers)) {
       u.blockedUsers = u.blockedUsers.filter(id => Number(id) !== uid);
     }
@@ -257,13 +268,19 @@ async function deleteUserCompletely(userId) {
 
   saveDatabase();
 
+  // حذف الحساب وجميع بياناته من MySQL إن كان متصلاً
   if (mysqlConnected && mysqlPool) {
     try {
+      await mysqlPool.execute('DELETE FROM identity_verifications WHERE user_id = ?', [uid]);
+      await mysqlPool.execute('DELETE FROM vip_requests WHERE user_id = ?', [uid]);
+      await mysqlPool.execute('DELETE FROM reports WHERE reporter_id = ? OR reported_user_id = ?', [uid, uid]);
       await mysqlPool.execute('DELETE FROM users WHERE id = ?', [uid]);
     } catch (err) {
       console.warn('MySQL user delete skipped:', err.message);
     }
   }
+
+  return true;
 }
 
 function recomputeProviderRating(providerId) {
@@ -360,8 +377,8 @@ async function syncUserToMySQL(user) {
     const age = Number(user.age) || 25;
     const birthYear = new Date().getUTCFullYear() - age;
     const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(user.birthDate || '') ? user.birthDate : `${birthYear}-01-01`;
-    const email = user.email && user.email.includes('@') ? user.email : `${user.memberCode.toLowerCase()}@seed.mawadda.local`;
-    const phone = user.phone || `0000${String(user.id).padStart(7, '0')}`;
+    const email = user.email && user.email.includes('@') ? user.email.trim().toLowerCase() : `${user.memberCode.toLowerCase()}@seed.mawadda.local`;
+    const phone = user.phone ? String(user.phone).trim() : `0000${String(user.id).padStart(7, '0')}`;
 
     await mysqlPool.execute(
       `INSERT INTO users
@@ -370,7 +387,8 @@ async function syncUserToMySQL(user) {
          is_email_verified, is_identity_verified, is_vip, is_banned)
        VALUES (?, ?, ?, ?, ?, ?, 'user', ?, ?, 'single', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
-         full_name=VALUES(full_name), governorate=VALUES(governorate), city=VALUES(city),
+         full_name=VALUES(full_name), email=VALUES(email), phone=VALUES(phone),
+         password_hash=VALUES(password_hash), governorate=VALUES(governorate), city=VALUES(city),
          job_title=VALUES(job_title), bio=VALUES(bio), avatar_path=VALUES(avatar_path),
          avatar_visibility=VALUES(avatar_visibility), is_email_verified=VALUES(is_email_verified),
          is_identity_verified=VALUES(is_identity_verified), is_vip=VALUES(is_vip), is_banned=VALUES(is_banned)`,
