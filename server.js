@@ -5,7 +5,6 @@ const helmet = require('helmet');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 
 const db = require('./db/database');
 const sec = require('./services/cryptoService');
@@ -21,36 +20,52 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-// إعداد إرسال الإيميل (Gmail OTP عبر nodemailer)
-const mailTransporter =
-  process.env.EMAIL_USER && process.env.EMAIL_PASS
-    ? nodemailer.createTransport({
-        service: 'gmail',
-        auth: {
-          user: process.env.EMAIL_USER.trim(),
-          pass: process.env.EMAIL_PASS.trim().replace(/\s+/g, '')
-        }
-      })
-    : null;
-
+// إعداد إرسال الإيميل عبر Resend HTTP API (يعمل بسرعة على Railway بدون مشاكل بورتات SMTP)
 async function sendOtpEmail(toEmail, otpCode, userName = 'عضو مودة تك') {
-  if (!mailTransporter || !toEmail) return false;
+  const apiKey = (process.env.RESEND_API_KEY || '').trim();
+  const fromEmail = (process.env.RESEND_FROM || 'Mawadda Tech <onboarding@resend.dev>').trim();
+
+  if (!apiKey || !toEmail) {
+    console.warn('⚠️ RESEND_API_KEY or target email is missing.');
+    return false;
+  }
+
   try {
-    await mailTransporter.sendMail({
-      from: `"مودة تك - Mawadda Tech" <${process.env.EMAIL_USER.trim()}>`,
-      to: toEmail,
-      subject: 'رمز التحقق (OTP) — منصة مودة تك',
-      html: `
-        <div dir="rtl" style="font-family:Cairo,Arial,sans-serif;padding:24px;border:1px solid #e2e8e4;border-radius:12px;max-width:480px;margin:auto;background:#ffffff;">
-          <h2 style="color:#1f4d3f;margin-top:0;">أهلاً بك يا ${userName} في مودة تك</h2>
-          <p style="color:#333;font-size:15px;">رمز التحقق الخاص بحسابك هو:</p>
-          <div style="letter-spacing:8px;font-size:32px;font-weight:800;color:#c59b5f;background:#f4f7f5;padding:16px;text-align:center;border-radius:10px;margin:18px 0;">
-            ${otpCode}
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [toEmail],
+        subject: 'رمز التحقق (OTP) — منصة مودة تك',
+        html: `
+          <div dir="rtl" style="font-family:Cairo,Arial,sans-serif;padding:24px;border:1px solid #e2e8e4;border-radius:12px;max-width:480px;margin:auto;background:#ffffff;">
+            <h2 style="color:#1f4d3f;margin-top:0;">أهلاً بك يا ${userName} في مودة تك</h2>
+            <p style="color:#333;font-size:15px;">رمز التحقق الخاص بحسابك هو:</p>
+            <div style="letter-spacing:8px;font-size:32px;font-weight:800;color:#c59b5f;background:#f4f7f5;padding:16px;text-align:center;border-radius:10px;margin:18px 0;">
+              ${otpCode}
+            </div>
+            <p style="color:#666;font-size:13px;margin-bottom:0;">هذا الرمز صالح لمدة <strong>10 دقائق</strong>. لا تشاركه مع أي شخص حفاظاً على أمان حسابك.</p>
           </div>
-          <p style="color:#666;font-size:13px;margin-bottom:0;">هذا الرمز صالح لمدة <strong>10 دقائق</strong>. لا تشاركه مع أي شخص حفاظاً على أمان حسابك.</p>
-        </div>
-      `
+        `
+      }),
+      signal: controller.signal
     });
+
+    clearTimeout(timeout);
+
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error('Resend API error:', response.status, errText);
+      return false;
+    }
+
     return true;
   } catch (err) {
     console.error('OTP Email send error:', err.message);
@@ -693,12 +708,12 @@ app.post('/api/otp/request', requireAuth, authLimiter, async (req, res) => {
 
   if (channel === 'email') {
     return res.json({
-      ok: true,
+      ok: emailSent || canShowDemo,
       emailSent,
       message: emailSent
         ? `تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني: ${req.user.email}`
-        : `تعذر الإرسال إلى البريد (راجع EMAIL_USER و EMAIL_PASS على Railway).${canShowDemo ? ` الرمز التجريبي الحالي: ${code}` : ''}`,
-      demoCode: canShowDemo ? code : null
+        : `تعذر الإرسال عبر Resend (راجع RESEND_API_KEY على Railway).${canShowDemo ? ` الرمز التجريبي الحالي: ${code}` : ''}`,
+      demoCode: canShowDemo && !emailSent ? code : null
     });
   }
 
