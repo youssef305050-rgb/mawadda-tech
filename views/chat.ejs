@@ -98,6 +98,7 @@
       body.scrollTop = body.scrollHeight;
 
       function appendMsg(m) {
+        if (!m) return;
         if (m.id && seen.has(String(m.id))) return;
         if (m.id) seen.add(String(m.id));
         const hint = document.getElementById('emptyHint');
@@ -144,10 +145,13 @@
           const data = await res.json();
           if (res.ok && data.message) {
             appendMsg(data.message);
+            if (data.replyMessage) appendMsg(data.replyMessage);
             input.value = '';
             if (data.warning) {
               warnBox.style.display = 'block';
               warnBox.textContent = data.warning;
+            } else {
+              warnBox.style.display = 'none';
             }
           } else {
             warnBox.style.display = 'block';

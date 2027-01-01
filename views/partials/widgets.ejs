@@ -18,8 +18,8 @@
 <aside class="ai-drawer" id="aiDrawer" aria-label="المستشار الذكي">
   <div class="ai-head">
     <div>
-      <strong>المستشار الذكي لمنصة مودة</strong>
-      <div style="font-size:.72rem;opacity:.85;">ترشيحات توافق وإرشاد أسري فوري</div>
+      <strong>المستشار الذكي</strong>
+      <div style="font-size:.72rem;opacity:.85;">مساعد ذكاء اصطناعي شامل لأي سؤال أو مهمة</div>
     </div>
     <div style="display:flex;gap:6px;">
       <% if (currentUser) { %>
@@ -31,16 +31,16 @@
 
   <div class="ai-msgs" id="aiMsgs">
     <% if (!currentUser) { %>
-      <div class="ai-bubble assistant">أهلاً بك في منصة مودة! سجّل دخولك أو أنشئ حساباً جديداً لتفعيل المستشار الذكي واستعراض ترشيحات التوافق المخصصة لك.</div>
+      <div class="ai-bubble assistant">أهلاً بك! سجّل دخولك لتفعيل المستشار الذكي ومساعدتك في أي سؤال أو موضوع تحتاجه.</div>
       <a href="/login" class="btn btn-primary btn-sm" style="align-self:center;margin-top:6px;">تسجيل الدخول</a>
     <% } else { %>
-      <div class="ai-bubble assistant">أهلاً <%= currentUser.name.split(' ')[0] %>! اسألني عن نسب التوافق، الأسئلة المناسبة لفترة التعارف، أو اطلب ترشيح أنسب الأعضاء لك.</div>
+      <div class="ai-bubble assistant">أهلاً <%= currentUser.name.split(' ')[0] %>! اسألني في أي شيء تحتاجه: برمجة، دراسة، تنظيم، كتابة، أو أي استفسار عام.</div>
     <% } %>
   </div>
 
   <% if (currentUser) { %>
     <form class="ai-form" id="aiForm">
-      <input type="text" id="aiInput" placeholder="اكتب سؤالك للمستشار..." maxlength="800" autocomplete="off" required>
+      <input type="text" id="aiInput" placeholder="اسأل في أي موضوع..." maxlength="1500" autocomplete="off" required>
       <button class="btn btn-primary btn-sm" type="submit" id="aiSendBtn">إرسال</button>
     </form>
   <% } %>

@@ -485,6 +485,40 @@ async function callGroqChat(messages, maxTokens = 550) {
   return null;
 }
 
+async function generateDemoUserReply(partner, senderUser, conversationMsgs, latestText) {
+  const recentHistory = (conversationMsgs || []).slice(-10).map(m => ({
+    role: Number(m.senderId) === Number(partner.id) ? 'assistant' : 'user',
+    content: decryptMsg(m)
+  }));
+
+  const personaSystem = `أنت تتقمص شخصية "${partner.name}" في محادثة نصية طبيعية وواقعية على منصة مودة تك.
+بيانات الشخصية:
+- الاسم: ${partner.name}
+- النوع: ${partner.gender}
+- العمر: ${partner.age} سنة
+- المدينة/المحافظة: ${partner.city}
+- الوظيفة: ${partner.job}
+- التعليم: ${partner.education || 'جامعي'}
+- الحالة الاجتماعية: ${partner.maritalStatus || 'أعزب / عزباء'}
+- نبذة شخصية: ${partner.bio || ''}
+
+تعليمات مهمة جداً:
+- تكلم بلهجة عربية طبيعية ومهذبة ومحترمة تناسب شخصيتك وخلفيتك.
+- تصرف كإنسان حقيقي يتجاوب مع سياق الحديث والأسئلة مباشرة، وتجنب العبارات الآلية أو الإشارة إلى أنك ذكاء اصطناعي أو شخصية تجريبية.
+- اجعل الرد مختصراً وطبيعياً (من سطر إلى 4 أسطر غالباً) كرسالة شات حقيقية.`;
+
+  const aiReply = await callGroqChat(
+    [
+      { role: 'system', content: personaSystem },
+      ...recentHistory
+    ],
+    260
+  );
+
+  if (aiReply) return aiReply;
+  return `أهلاً بك، شكراً لرسالتك. أنا ${partner.name} من ${partner.city}، يسعدني نتكلم بوضوح واحترام.`;
+}
+
 async function verifyTransferReceiptWithAI(base64Image, expectedAmount) {
   const apiKey = (process.env.GROQ_API_KEY || '').trim();
   if (!apiKey) {
@@ -849,8 +883,8 @@ app.post('/api/otp/verify', authLimiter, (req, res) => {
   // إتمام التسجيل وحفظ الحساب على السيستم بعد تأكيد OTP بنجاح
   const draft = { ...req.pendingReg.entry.draftUser };
   const allUsers = db.getAllUsers();
-  const dupEmail = allUsers.find(u => u.email && String(u.email).toLowerCase() === draft.email);
-  const dupPhone = allUsers.find(u => u.phone && String(u.phone) === draft.phone);
+  const dupEmail = allUsers.find(u => u.email && String(u.email).trim().toLowerCase() === draft.email);
+  const dupPhone = allUsers.find(u => u.phone && String(u.phone).trim() === draft.phone);
   if (dupEmail || dupPhone) {
     delete db.state.pendingRegistrations[req.pendingReg.regKey];
     clearAuthCookie(req, res, PENDING_REG_COOKIE);
@@ -1494,7 +1528,7 @@ app.get('/api/user-chat/:id', requireAuth, apiLimiter, (req, res) => {
   res.json({ messages: msgs });
 });
 
-app.post('/api/user-chat/:id', requireAuth, apiLimiter, (req, res) => {
+app.post('/api/user-chat/:id', requireAuth, apiLimiter, async (req, res) => {
   const target = findUserById(req.params.id);
   if (!target || Number(target.id) === Number(req.user.id) || target.isBanned) {
     return res.status(404).json({ error: 'العضو غير متاح.' });
@@ -1543,6 +1577,34 @@ app.post('/api/user-chat/:id', requireAuth, apiLimiter, (req, res) => {
   db.saveDatabase();
   db.syncDirectMessageToMySQL(req.user.id, target.id, msgObj);
 
+  let replyMessage = null;
+  if (target.isDemo && !mod.flagged) {
+    const replyText = await generateDemoUserReply(target, req.user, db.state.directMessages[key], text);
+    const replyId = db.nextId('dmId');
+    const replyObj = {
+      id: replyId,
+      senderId: target.id,
+      senderName: target.name,
+      encrypted: sec.encryptText(replyText),
+      isFlagged: false,
+      flagReason: '',
+      time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      isoDate: new Date().toISOString()
+    };
+    db.state.directMessages[key].push(replyObj);
+    db.saveDatabase();
+    db.syncDirectMessageToMySQL(target.id, req.user.id, replyObj);
+
+    replyMessage = {
+      id: replyId,
+      senderId: target.id,
+      text: replyText,
+      time: replyObj.time,
+      isFlagged: false,
+      flagReason: ''
+    };
+  }
+
   res.json({
     ok: true,
     message: {
@@ -1553,6 +1615,7 @@ app.post('/api/user-chat/:id', requireAuth, apiLimiter, (req, res) => {
       isFlagged: mod.flagged,
       flagReason: mod.summary
     },
+    replyMessage,
     warning: mod.flagged
       ? `تنبيه رقابة آلية: تم رصد (${mod.summary}). حفاظاً على أمانك وأمان الطرف الآخر تم إرسال إشعار لمراجعة الإدارة.`
       : null
@@ -1686,7 +1749,7 @@ app.post('/groups/:id/message', requireAuth, apiLimiter, (req, res) => {
 });
 
 // ==========================================
-// 12. المستشار الذكي (محفوظ في قاعدة البيانات بدل الـ RAM)
+// 12. المستشار الذكي (مساعد ذكاء اصطناعي شامل)
 // ==========================================
 app.get('/bot', (req, res) => res.redirect('/?openBot=1'));
 
@@ -1702,55 +1765,37 @@ app.post('/api/ai-chat/clear', requireAuth, (req, res) => {
 });
 
 app.post('/api/ai-chat', requireAuth, apiLimiter, async (req, res) => {
-  const prompt = String(req.body.message || '').trim().slice(0, 1000);
+  const prompt = String(req.body.message || '').trim().slice(0, 1500);
   if (!prompt) return res.status(400).json({ error: 'اكتب سؤالك أولاً.' });
-
-  const candidates = db.getAllUsers()
-    .filter(u => !u.isBanned && u.id !== req.user.id && u.gender !== req.user.gender && !db.isBlockedBetween(req.user, u))
-    .map(u => ({ user: u, match: calculateSmartMatch(u, req.user) }))
-    .sort((a, b) => b.match.score - a.match.score)
-    .slice(0, 3);
-
-  const recSummary = candidates.map(c => `- ${c.user.name} (${c.user.age} سنة، ${c.user.city}، ${c.user.job}، توافق ${c.match.score}%)`).join('\n');
 
   if (!db.state.aiConversations[req.user.id]) db.state.aiConversations[req.user.id] = [];
   const history = db.state.aiConversations[req.user.id];
 
-  const systemPrompt = `أنت "المستشار الذكي لمنصة مودة"، خبير توافق وإرشاد أسري مصري راقٍ وملتزم بالقيم الدينية والمجتمعية.
-تحدث باللغة العربية الواضحة وبإيجاز عملي.
-بيانات العضو الحالي: الاسم ${req.user.name}، العمر ${req.user.age}، المدينة ${req.user.city}، الوظيفة ${req.user.job}.
-أعلى 3 ترشيحات توافق حالية:
-${recSummary || 'لا توجد ترشيحات متاحة حالياً.'}
-قواعد صارمة: لا تذكر أرقام هواتف أو روابط خارجية، ولا تطلب تحويلات مالية، وانصح بالاستفادة من قسم الإرشاد الأسري (/counseling) أو وضع ولي الأمر (/guardian) عند الحاجة.`;
+  const systemPrompt = `أنت مساعد ذكاء اصطناعي شامل، ذكي، عملي، ومباشر داخل منصة مودة تك.
+تساعد المستخدم في أي شيء يسأل عنه: البرمجة، تطوير الويب، قواعد البيانات، الدراسة، التخطيط، كتابة النصوص، حل المشكلات التقنية، أو أي موضوع عام.
+تحدث باللغة العربية الواضحة والمنظمة، وقدّم إجابات دقيقة ومفيدة دون حشو أو تقييد بموضوع واحد.`;
 
   const messages = [
     { role: 'system', content: systemPrompt },
-    ...history.slice(-8).map(h => ({ role: h.role, content: h.content })),
+    ...history.slice(-12).map(h => ({ role: h.role, content: h.content })),
     { role: 'user', content: prompt }
   ];
 
-  let reply = await callGroqChat(messages, 480);
+  let reply = await callGroqChat(messages, 900);
   if (!reply) {
-    const top = candidates[0];
-    reply = top
-      ? `بناءً على إجاباتك في محاور التوافق الأربعة، أعلى ترشيح قريب لك حالياً هو ${top.user.name} (${top.user.city}) بنسبة توافق ${top.match.score}%. أنصحك بالبدء بأسئلة واضحة حول التوقعات المالية والدينية والأسرية، أو حجز جلسة إرشاد قبل الخطبة من قسم الإرشاد الأسري.`
-      : 'أكمل اختبار التوافق الذكي (/quiz) وحدّد أولوياتك الدينية والمادية والاجتماعية لأرشح لك أنسب الشخصيات بدقة.';
+    reply = 'تعذر الاتصال بخدمة الذكاء الاصطناعي حالياً. تأكد من ضبط GROQ_API_KEY في إعدادات البيئة ثم أعد المحاولة.';
   }
 
-  history.push({ role: 'user', content: prompt, time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) });
-  history.push({ role: 'assistant', content: reply, time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) });
-  if (history.length > 40) db.state.aiConversations[req.user.id] = history.slice(-40);
+  const nowTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  history.push({ role: 'user', content: prompt, time: nowTime });
+  history.push({ role: 'assistant', content: reply, time: nowTime });
+  if (history.length > 50) db.state.aiConversations[req.user.id] = history.slice(-50);
   db.saveDatabase();
 
   res.json({
     ok: true,
     reply,
-    recommendations: candidates.map(c => ({
-      id: c.user.id,
-      name: c.user.name,
-      city: c.user.city,
-      score: c.match.score
-    }))
+    recommendations: []
   });
 });
 
