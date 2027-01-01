@@ -459,23 +459,31 @@ app.use((req, res, next) => {
 });
 
 // ==========================================
-// 3. تكامل الذكاء الاصطناعي (Groq ديناميكي + Fail-Closed للإيصالات)
+// 3. تكامل الذكاء الاصطناعي (Groq نصي ديناميكي + Fail-Closed للإيصالات)
 // ==========================================
 let cachedGroqModel = null;
 let cachedGroqModelAt = 0;
 
+function isTextChatGroqModel(modelId) {
+  const id = String(modelId || '').trim();
+  if (!id) return false;
+  return !/orpheus|whisper|tts|guard|vision|safeguard|embed|audio|speech/i.test(id);
+}
+
 async function resolveWorkingGroqModel(apiKey) {
   const now = Date.now();
-  if (cachedGroqModel && now - cachedGroqModelAt < 60 * 60 * 1000) {
+  if (cachedGroqModel && isTextChatGroqModel(cachedGroqModel) && now - cachedGroqModelAt < 60 * 60 * 1000) {
     return cachedGroqModel;
   }
 
+  const envModel = (process.env.GROQ_MODEL || '').trim();
   const preferredModels = [
-    (process.env.GROQ_MODEL || '').trim(),
+    isTextChatGroqModel(envModel) ? envModel : '',
     'llama-3.3-70b-versatile',
     'llama-3.1-8b-instant',
-    'gemma2-9b-it',
-    'mixtral-8x7b-32768'
+    'llama3-70b-8192',
+    'llama3-8b-8192',
+    'gemma2-9b-it'
   ].filter(Boolean);
 
   try {
@@ -484,30 +492,33 @@ async function resolveWorkingGroqModel(apiKey) {
     });
     if (res.ok) {
       const json = await res.json();
-      const availableIds = new Set((json?.data || []).map(m => m.id));
+      const allModels = Array.isArray(json?.data) ? json.data : [];
+      const availableTextIds = new Set(
+        allModels.map(m => m?.id).filter(id => isTextChatGroqModel(id))
+      );
+
       for (const candidate of preferredModels) {
-        if (availableIds.has(candidate)) {
+        if (availableTextIds.has(candidate)) {
           cachedGroqModel = candidate;
           cachedGroqModelAt = now;
-          console.log('✅ Selected active Groq model:', candidate);
+          console.log('✅ Selected active Groq text model:', candidate);
           return candidate;
         }
       }
-      const fallbackModel = (json?.data || []).find(
-        m => m.id && !/whisper|tts|guard|vision|distil-whisper/i.test(m.id)
-      );
-      if (fallbackModel?.id) {
-        cachedGroqModel = fallbackModel.id;
+
+      const fallbackTextModel = allModels.find(m => isTextChatGroqModel(m?.id));
+      if (fallbackTextModel?.id) {
+        cachedGroqModel = fallbackTextModel.id;
         cachedGroqModelAt = now;
-        console.log('✅ Auto-detected Groq model:', fallbackModel.id);
-        return fallbackModel.id;
+        console.log('✅ Auto-detected active text Groq model:', fallbackTextModel.id);
+        return fallbackTextModel.id;
       }
     }
   } catch (err) {
     console.warn('⚠️ Failed to fetch Groq models list:', err.message);
   }
 
-  return preferredModels[0] || 'llama-3.1-8b-instant';
+  return preferredModels[0] || 'llama-3.3-70b-versatile';
 }
 
 async function callGroqChat(messages, maxTokens = 550) {
@@ -519,7 +530,7 @@ async function callGroqChat(messages, maxTokens = 550) {
 
   const activeModel = await resolveWorkingGroqModel(apiKey);
   const modelsToTry = [activeModel, 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant']
-    .filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+    .filter((v, idx, arr) => v && isTextChatGroqModel(v) && arr.indexOf(v) === idx);
 
   for (const model of modelsToTry) {
     try {
@@ -544,7 +555,7 @@ async function callGroqChat(messages, maxTokens = 550) {
       if (!response.ok) {
         const errBody = await response.text();
         console.error(`❌ Groq API error (${model}) [Status ${response.status}]:`, errBody.slice(0, 300));
-        if (response.status === 404 && cachedGroqModel === model) {
+        if ((response.status === 404 || response.status === 400) && cachedGroqModel === model) {
           cachedGroqModel = null;
           cachedGroqModelAt = 0;
         }
@@ -1559,11 +1570,6 @@ app.post('/inbox/delete/:id', requireAuth, (req, res) => {
   const key = db.getConversationKey(req.user.id, targetId);
   if (db.state.directMessages && Object.prototype.hasOwnProperty.call(db.state.directMessages, key)) {
     delete db.state.directMessages[key];
-    if (Array.isArray(db.state.moderationFlags)) {
-      db.state.moderationFlags = db.state.moderationFlags.filter(
-        f => !(f.sourceType === 'direct_message' && String(f.sourceKey) === String(key))
-      );
-    }
     db.saveDatabase();
   }
 
