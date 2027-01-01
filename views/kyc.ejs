@@ -11,6 +11,8 @@
 <body>
   <%- include('partials/navbar') %>
 
+  <% const isOtpVerified = Boolean(activeUser && (activeUser.emailVerified || activeUser.phoneVerified)); %>
+
   <main class="narrow" style="max-width:780px;">
     <div style="text-align:center;margin-bottom:18px;">
       <h1 style="margin:0;color:var(--primary);font-size:1.55rem;">توثيق الهوية الرسمي (KYC)</h1>
@@ -21,20 +23,16 @@
       <div class="alert alert-warn">تم إرسال رمز التحقق إلى حسابك، وكود العضوية المقترح هو <strong><%= newCode %></strong>. لن يُحفظ حسابك على النظام أو يتم تسجيل دخولك إلا بعد تأكيد رمز OTP أدناه.</div>
     <% } %>
     <% if (welcome && newCode) { %>
-      <div class="alert alert-ok">أهلاً بك في مودة تك! تم إتمام تسجيل حسابك بنجاح وكود عضويتك هو <strong><%= newCode %></strong>. يمكنك الآن رفع مستندات التوثيق للحصول على الشارة الخضراء.</div>
+      <div class="alert alert-ok">أهلاً بك في مودة تك! تم إتمام تسجيل حسابك بنجاح وكود عضويتك هو <strong><%= newCode %></strong>. تم تأكيد رمز OTP بنجاح، ويمكنك الآن استكمال رفع مستندات التوثيق للحصول على الشارة الخضراء.</div>
     <% } %>
     <% if (submitted) { %><div class="alert alert-ok">تم استلام مستندات التوثيق بنجاح وهي الآن قيد مراجعة الإدارة.</div><% } %>
     <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
 
-    <!-- 1. تأكيد البريد والهاتف (OTP) -->
-    <div class="card" style="padding:20px;margin-bottom:16px;">
+    <!-- 1. تأكيد البريد والهاتف (OTP) — تختفي بعد التأكيد -->
+    <div id="otpSection" class="card" style="padding:20px;margin-bottom:16px;display:<%= isOtpVerified ? 'none' : 'block' %>;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <h2 style="margin:0;font-size:1.1rem;color:var(--primary);">1. تأكيد البريد والهاتف (OTP)</h2>
-        <% if (activeUser && (activeUser.emailVerified || activeUser.phoneVerified)) { %>
-          <span class="badge badge-ok">مؤكد ✓</span>
-        <% } else { %>
-          <span class="badge badge-warn">غير مؤكد بعد</span>
-        <% } %>
+        <span class="badge badge-warn">غير مؤكد بعد</span>
       </div>
 
       <p class="muted" style="margin:0 0 12px;">اضغط لإرسال رمز التحقق تلقائياً إلى <strong>واتساب</strong> هاتفك أو إلى <strong>بريدك الإلكتروني</strong>، ثم أدخل الرمز المكوّن من 6 أرقام لإتمام التسجيل وتفعيل التحقق.</p>
@@ -57,8 +55,13 @@
 
     <!-- 2. رفع مستندات توثيق الهوية -->
     <% if (!isPendingStep) { %>
-      <div class="card" style="padding:20px;">
-        <h2 style="margin:0 0 12px;font-size:1.1rem;color:var(--primary);">2. رفع مستندات توثيق الهوية</h2>
+      <div id="kycDocsSection" class="card" style="padding:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <h2 style="margin:0;font-size:1.1rem;color:var(--primary);">2. رفع مستندات توثيق الهوية</h2>
+          <% if (isOtpVerified) { %>
+            <span class="badge badge-ok">OTP مؤكد ✓</span>
+          <% } %>
+        </div>
 
         <% if (latestKyc) { %>
           <div class="alert <%= latestKyc.status === 'approved' ? 'alert-ok' : latestKyc.status === 'rejected' ? 'alert-err' : 'alert-warn' %>" style="margin-bottom:14px;">
@@ -113,6 +116,8 @@
 
   <script>
     (function () {
+      const otpSection = document.getElementById('otpSection');
+      const kycDocsSection = document.getElementById('kycDocsSection');
       const statusEl = document.getElementById('otpStatus');
       const otpInput = document.getElementById('otpInput');
 
@@ -121,6 +126,18 @@
         statusEl.textContent = msg;
         statusEl.className = 'alert ' + (isErr ? 'alert-err' : 'alert-ok');
         statusEl.style.display = 'block';
+      }
+
+      function advanceToNextStep(redirectTo) {
+        if (otpSection) otpSection.style.display = 'none';
+        if (kycDocsSection) {
+          kycDocsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          document.getElementById('nationalId')?.focus();
+        }
+        setTimeout(() => {
+          if (redirectTo) window.location.href = redirectTo;
+          else location.reload();
+        }, 450);
       }
 
       async function requestOtp(channel) {
@@ -156,10 +173,7 @@
           const data = await res.json();
           showStatus(data.message || data.error || 'تم التحقق', !data.ok);
           if (data.ok) {
-            setTimeout(() => {
-              if (data.redirectTo) window.location.href = data.redirectTo;
-              else location.reload();
-            }, 800);
+            advanceToNextStep(data.redirectTo);
           }
         } catch (e) {
           showStatus('تعذر التحقق من الرمز حالياً.', true);
