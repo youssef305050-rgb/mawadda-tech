@@ -452,7 +452,10 @@ app.use((req, res, next) => {
 // ==========================================
 async function callGroqChat(messages, maxTokens = 550) {
   const apiKey = (process.env.GROQ_API_KEY || '').trim();
-  if (!apiKey) return null;
+  if (!apiKey) {
+    console.error('❌ GROQ_API_KEY is missing!');
+    return null;
+  }
 
   const models = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
   for (const model of models) {
@@ -474,11 +477,18 @@ async function callGroqChat(messages, maxTokens = 550) {
         signal: controller.signal
       });
       clearTimeout(timeout);
-      if (!response.ok) continue;
+
+      if (!response.ok) {
+        const errBody = await response.text();
+        console.error(`❌ Groq API error (${model}) [Status ${response.status}]:`, errBody.slice(0, 300));
+        continue;
+      }
+
       const data = await response.json();
       const text = data?.choices?.[0]?.message?.content;
       if (text) return String(text).trim();
-    } catch {
+    } catch (err) {
+      console.error(`❌ Groq fetch error (${model}):`, err.message);
       continue;
     }
   }
