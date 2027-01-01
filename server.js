@@ -2,7 +2,6 @@ require('dotenv').config();
 
 const express = require('express');
 const helmet = require('helmet');
-const nodemailer = require('nodemailer');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -21,44 +20,41 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-// إعداد إرسال الإيميل عبر Gmail SMTP باستخدام بورت 587 (STARTTLS)
-const mailTransporter = nodemailer.createTransport({
-  host: 'smtp.gmail.com',
-  port: 587,
-  secure: false,
-  requireTLS: true,
-  auth: {
-    user: (process.env.EMAIL_USER || '').trim(),
-    pass: (process.env.EMAIL_PASS || '').trim()
-  },
-  connectionTimeout: 10000
-});
-
+// إعداد إرسال الإيميل عبر Google Apps Script Webhook (HTTPS/443) لتجاوز حجب بورتات SMTP على Railway
 async function sendOtpEmail(toEmail, otpCode, userName = 'عضو مودة تك') {
-  const emailUser = (process.env.EMAIL_USER || '').trim();
-  const emailPass = (process.env.EMAIL_PASS || '').trim();
-
-  if (!emailUser || !emailPass || !toEmail) {
-    console.warn('⚠️ EMAIL_USER / EMAIL_PASS or target email is missing.');
+  const webhookUrl = (process.env.GMAIL_WEBHOOK_URL || '').trim();
+  if (!webhookUrl || !toEmail) {
+    console.warn('⚠️ GMAIL_WEBHOOK_URL or target email is missing.');
     return false;
   }
 
+  const html = `
+    <div dir="rtl" style="font-family:Cairo,Arial,sans-serif;padding:24px;border:1px solid #e2e8e4;border-radius:12px;max-width:480px;margin:auto;background:#ffffff;">
+      <h2 style="color:#1f4d3f;margin-top:0;">أهلاً بك يا ${userName} في مودة تك</h2>
+      <p style="color:#333;font-size:15px;">رمز التحقق الخاص بحسابك هو:</p>
+      <div style="letter-spacing:8px;font-size:32px;font-weight:800;color:#c59b5f;background:#f4f7f5;padding:16px;text-align:center;border-radius:10px;margin:18px 0;">
+        ${otpCode}
+      </div>
+      <p style="color:#666;font-size:13px;margin-bottom:0;">هذا الرمز صالح لمدة <strong>10 دقائق</strong>. لا تشاركه مع أي شخص حفاظاً على أمان حسابك.</p>
+    </div>
+  `;
+
   try {
-    await mailTransporter.sendMail({
-      from: `"Mawadda Tech" <${emailUser}>`,
-      to: toEmail,
-      subject: 'رمز التحقق (OTP) — منصة مودة تك',
-      html: `
-        <div dir="rtl" style="font-family:Cairo,Arial,sans-serif;padding:24px;border:1px solid #e2e8e4;border-radius:12px;max-width:480px;margin:auto;background:#ffffff;">
-          <h2 style="color:#1f4d3f;margin-top:0;">أهلاً بك يا ${userName} في مودة تك</h2>
-          <p style="color:#333;font-size:15px;">رمز التحقق الخاص بحسابك هو:</p>
-          <div style="letter-spacing:8px;font-size:32px;font-weight:800;color:#c59b5f;background:#f4f7f5;padding:16px;text-align:center;border-radius:10px;margin:18px 0;">
-            ${otpCode}
-          </div>
-          <p style="color:#666;font-size:13px;margin-bottom:0;">هذا الرمز صالح لمدة <strong>10 دقائق</strong>. لا تشاركه مع أي شخص حفاظاً على أمان حسابك.</p>
-        </div>
-      `
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: toEmail,
+        subject: 'رمز التحقق (OTP) — منصة مودة تك',
+        html
+      })
     });
+    const text = await res.text();
+    const data = JSON.parse(text);
+    if (!data.ok) {
+      console.error('OTP Webhook error:', data.error);
+      return false;
+    }
     return true;
   } catch (err) {
     console.error('OTP Email send error:', err.message);
@@ -705,7 +701,7 @@ app.post('/api/otp/request', requireAuth, authLimiter, async (req, res) => {
       emailSent,
       message: emailSent
         ? `تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني: ${req.user.email}`
-        : `تعذر الإرسال عبر Gmail SMTP (راجع EMAIL_USER و EMAIL_PASS على Railway).${canShowDemo ? ` الرمز التجريبي الحالي: ${code}` : ''}`,
+        : `تعذر الإرسال عبر Gmail Webhook (راجع GMAIL_WEBHOOK_URL على Railway).${canShowDemo ? ` الرمز التجريبي الحالي: ${code}` : ''}`,
       demoCode: canShowDemo && !emailSent ? code : null
     });
   }
