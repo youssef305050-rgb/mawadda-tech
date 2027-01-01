@@ -201,12 +201,23 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          'https://cdn.jsdelivr.net',
+          'https://translate.google.com',
+          'https://translate.googleapis.com'
+        ],
+        styleSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          'https://fonts.googleapis.com',
+          'https://translate.googleapis.com'
+        ],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
         imgSrc: ["'self'", 'data:', 'blob:'],
         mediaSrc: ["'self'", 'blob:'],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", 'https://translate.googleapis.com'],
         frameSrc: ["'self'", 'https://meet.jit.si']
       }
     }
@@ -678,6 +689,7 @@ app.post('/login', authLimiter, async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const phone = String(req.body.phone || '').trim();
   const password = String(req.body.password || '');
+  const confirmPassword = String(req.body.confirmPassword || '');
   const gender = req.body.gender === 'أنثى' ? 'أنثى' : 'ذكر';
   const age = Number(req.body.age);
   const governorate = String(req.body.governorate || '').trim();
@@ -692,6 +704,9 @@ app.post('/login', authLimiter, async (req, res) => {
   const family = String(req.body.family || 'تقليدي').trim();
   const avatarBase64 = String(req.body.avatarBase64 || '');
 
+  if (req.body.confirmPassword !== undefined && password !== confirmPassword) {
+    return res.redirect('/login?tab=register&error=' + encodeURIComponent('كلمتا المرور غير متطابقتين.'));
+  }
   if (!sec.isValidRealName(name)) {
     return res.redirect('/login?tab=register&error=' + encodeURIComponent('يرجى إدخال اسم ثنائي حقيقي على الأقل بحروف صحيحة.'));
   }
