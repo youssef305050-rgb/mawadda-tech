@@ -630,16 +630,15 @@ app.post('/login', authLimiter, async (req, res) => {
     const password = String(req.body.password || '');
 
     if (!identifier || !password) {
-      return res.redirect('/login?error=' + encodeURIComponent('يرجى إدخال البريد/الهاتف/كود العضو وكلمة المرور.'));
+      return res.redirect('/login?error=' + encodeURIComponent('يرجى إدخال الاسم أو كود العضو وكلمة المرور.'));
     }
 
     const users = db.getAllUsers();
-    const lowerId = identifier.toLowerCase();
+    const lowerId = identifier.toLowerCase().replace(/\s+/g, ' ');
     const matched = users.find(
       u =>
-        (u.memberCode && u.memberCode.toLowerCase() === lowerId) ||
-        (u.email && u.email.toLowerCase() === lowerId) ||
-        (u.phone && u.phone === identifier)
+        (u.memberCode && String(u.memberCode).trim().toLowerCase() === lowerId) ||
+        (u.name && String(u.name).trim().replace(/\s+/g, ' ').toLowerCase() === lowerId)
     );
 
     if (!matched || !matched.passwordHash || !sec.verifyPassword(password, matched.passwordHash)) {

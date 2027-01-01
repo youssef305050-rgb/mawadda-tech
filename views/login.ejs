@@ -7,67 +7,56 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .auth-wrap { max-width:680px; margin:34px auto; padding:0 16px; }
+    .auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#edf2ee; padding:5px; border-radius:12px; margin-bottom:18px; }
+    .auth-tab { border:0; background:transparent; padding:10px; border-radius:9px; font-weight:700; color:var(--muted); cursor:pointer; }
+    .auth-tab.active { background:#fff; color:var(--primary); box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  </style>
 </head>
 <body>
-  <%- include('partials/navbar') %>
-
-  <main class="narrow" style="max-width:680px;">
+  <main class="auth-wrap">
     <div class="card" style="padding:26px;">
       <div style="text-align:center;margin-bottom:18px;">
-        <h1 style="margin:0;color:var(--primary);font-size:1.55rem;">مرحباً بك في مودة تك</h1>
-        <p class="muted" style="margin:4px 0 0;">زواج جاد بإشراف عائلي، توثيق هوية رسمي، ومطابقة ذكية</p>
+        <h1 style="margin:0;color:var(--primary);font-size:1.65rem;">مرحباً بك في مودة تك</h1>
+        <p class="muted" style="margin:6px 0 0;">زواج جاد بإشراف عائلي، توثيق هوية رسمي، ومطابقة ذكية</p>
       </div>
 
       <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
       <% if (msg) { %><div class="alert alert-ok"><%= msg %></div><% } %>
 
-      <div class="tabs">
-        <button type="button" class="tab-btn <%= tab !== 'register' ? 'active' : '' %>" data-tab="login">تسجيل الدخول</button>
-        <button type="button" class="tab-btn <%= tab === 'register' ? 'active' : '' %>" data-tab="register">إنشاء حساب جديد</button>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab <%= tab !== 'register' ? 'active' : '' %>" data-tab="login">تسجيل الدخول</button>
+        <button type="button" class="auth-tab <%= tab === 'register' ? 'active' : '' %>" data-tab="register">إنشاء حساب جديد</button>
       </div>
 
-      <!-- نموذج الدخول -->
-      <form id="loginForm" method="POST" action="/login" style="display:<%= tab === 'register' ? 'none' : 'grid' %>;gap:14px;">
+      <!-- نموذج تسجيل الدخول -->
+      <form id="loginForm" method="POST" action="/login" style="display:<%= tab !== 'register' ? 'grid' : 'none' %>;gap:14px;">
         <input type="hidden" name="mode" value="login">
+
         <div class="field">
-          <label for="identifier">البريد الإلكتروني أو رقم الموبايل أو كود العضو</label>
-          <input id="identifier" name="identifier" type="text" placeholder="مثال: MW-1234 أو 010xxxxxxxx" required>
+          <label for="loginIdentifier">الاسم أو كود العضو</label>
+          <input id="loginIdentifier" name="identifier" type="text" placeholder="مثال: MW-1234 أو الاسم الكامل" autocomplete="username" required>
         </div>
+
         <div class="field">
-          <label for="loginPass">كلمة المرور</label>
-          <input id="loginPass" name="password" type="password" placeholder="أدخل كلمة المرور" required>
+          <label for="loginPassword">كلمة المرور</label>
+          <input id="loginPassword" name="password" type="password" placeholder="أدخل كلمة المرور" autocomplete="current-password" required>
         </div>
-        <button class="btn btn-primary btn-block" type="submit">دخول إلى المنصة</button>
+
+        <button type="submit" class="btn btn-primary btn-block">دخول إلى المنصة</button>
       </form>
 
-      <!-- نموذج التسجيل -->
-      <form id="registerForm" method="POST" action="/login" style="display:<%= tab !== 'register' ? 'none' : 'grid' %>;gap:14px;">
+      <!-- نموذج إنشاء حساب جديد -->
+      <form id="registerForm" method="POST" action="/login" style="display:<%= tab === 'register' ? 'grid' : 'none' %>;gap:13px;">
         <input type="hidden" name="mode" value="register">
-        <input type="hidden" name="avatarBase64" id="regAvatarBase64">
+        <input type="hidden" name="avatarBase64" id="avatarBase64">
 
         <div class="grid-2">
           <div class="field">
-            <label for="regName">الاسم الثنائي أو الثلاثي الحقيقي</label>
+            <label for="regName">الاسم الكامل (ثنائي على الأقل)</label>
             <input id="regName" name="name" type="text" placeholder="مثال: أحمد محمود" required>
           </div>
-          <div class="field">
-            <label for="regEmail">البريد الإلكتروني</label>
-            <input id="regEmail" name="email" type="email" placeholder="name@example.com" required>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="regPhone">رقم الموبايل المصري</label>
-            <input id="regPhone" name="phone" type="tel" pattern="01[0125][0-9]{8}" placeholder="01012345678" required>
-          </div>
-          <div class="field">
-            <label for="regPass">كلمة المرور (8 أحرف على الأقل)</label>
-            <input id="regPass" name="password" type="password" minlength="8" placeholder="••••••••" required>
-          </div>
-        </div>
-
-        <div class="grid-3">
           <div class="field">
             <label for="regGender">النوع</label>
             <select id="regGender" name="gender" required>
@@ -75,10 +64,62 @@
               <option value="أنثى">أنثى</option>
             </select>
           </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="regEmail">البريد الإلكتروني</label>
+            <input id="regEmail" name="email" type="email" placeholder="example@email.com" required>
+          </div>
+          <div class="field">
+            <label for="regPhone">رقم الموبايل (واتساب)</label>
+            <input id="regPhone" name="phone" type="tel" maxlength="11" placeholder="01XXXXXXXXX" required>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="regPassword">كلمة المرور</label>
+            <input id="regPassword" name="password" type="password" minlength="8" placeholder="8 أحرف على الأقل" required>
+          </div>
           <div class="field">
             <label for="regAge">العمر</label>
             <input id="regAge" name="age" type="number" min="18" max="75" value="25" required>
           </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="regGov">المحافظة</label>
+            <select id="regGov" name="governorate" required>
+              <% Object.keys(governorateCities).forEach(gov => { %>
+                <option value="<%= gov %>"><%= gov %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="field">
+            <label for="regCity">المدينة / المنطقة</label>
+            <select id="regCity" name="city" required></select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="regJob">المهنة</label>
+            <input id="regJob" name="job" type="text" placeholder="مثال: مهندس برمجيات">
+          </div>
+          <div class="field">
+            <label for="regEdu">المؤهل الدراسي</label>
+            <select id="regEdu" name="education">
+              <option value="جامعي">جامعي</option>
+              <option value="ماجستير / دكتوراه">ماجستير / دكتوراه</option>
+              <option value="فوق متوسط">فوق متوسط</option>
+              <option value="متوسط">متوسط</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
           <div class="field">
             <label for="regMarital">الحالة الاجتماعية</label>
             <select id="regMarital" name="maritalStatus">
@@ -87,159 +128,85 @@
               <option value="أرمل / أرملة">أرمل / أرملة</option>
             </select>
           </div>
-        </div>
-
-        <div class="grid-2">
           <div class="field">
-            <label for="regGov">المحافظة</label>
-            <select id="regGov" name="governorate" required>
-              <option value="">اختر المحافظة</option>
-              <% Object.keys(governorateCities || {}).forEach(gov => { %>
-                <option value="<%= gov %>"><%= gov %></option>
-              <% }) %>
-            </select>
-          </div>
-          <div class="field">
-            <label for="regCity">المركز / الحي</label>
-            <select id="regCity" name="city" required>
-              <option value="">اختر المحافظة أولاً</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid-3">
-          <div class="field">
-            <label for="regJob">المهنة</label>
-            <input id="regJob" name="job" type="text" placeholder="مهندس / طبيبة / ..." required>
-          </div>
-          <div class="field">
-            <label for="regEdu">المؤهل الدراسي</label>
-            <select id="regEdu" name="education">
-              <option value="جامعي">جامعي</option>
-              <option value="دراسات عليا">دراسات عليا</option>
-              <option value="فوق متوسط">فوق متوسط</option>
-              <option value="متوسط">متوسط</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="regIncome">مستوى الدخل</label>
+            <label for="regIncome">المستوى المادي</label>
             <select id="regIncome" name="incomeTier">
               <option value="متوسط">متوسط</option>
               <option value="فوق المتوسط">فوق المتوسط</option>
-              <option value="مرتفع">مرتفع</option>
+              <option value="ممتاز">ممتاز</option>
               <option value="محدود">محدود</option>
             </select>
           </div>
         </div>
 
-        <div class="grid-3">
-          <div class="field">
-            <label for="regLife">نمط الحياة</label>
-            <select id="regLife" name="lifestyle">
-              <option value="متوازن">متوازن</option>
-              <option value="هادئ وعائلي">هادئ وعائلي</option>
-              <option value="اجتماعي ونشط">اجتماعي ونشط</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="regAmb">مستوى الطموح</label>
-            <select id="regAmb" name="ambition">
-              <option value="متوسط">متوسط</option>
-              <option value="عالٍ">عالٍ</option>
-              <option value="هادئ ومستقر">هادئ ومستقر</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="regFam">الرؤية الأسرية</label>
-            <select id="regFam" name="family">
-              <option value="تقليدي">تقليدي</option>
-              <option value="متوازن">متوازن</option>
-              <option value="عصري محافظ">عصري محافظ</option>
-            </select>
-          </div>
+        <div class="field">
+          <label for="regBio">نبذة شخصية</label>
+          <textarea id="regBio" name="bio" rows="3" maxlength="600" placeholder="اكتب نبذة مختصرة عنك وعن تطلعاتك..."></textarea>
         </div>
 
         <div class="field">
-          <label for="regBio">نبذة شخصية وتطلعاتك للزواج</label>
-          <textarea id="regBio" name="bio" maxlength="600" placeholder="اكتب نبذة مختصرة ومحترمة عن نفسك وما تبحث عنه في شريك حياتك..."></textarea>
+          <label for="avatarFile">صورة شخصية (اختياري)</label>
+          <input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp">
         </div>
 
-        <div class="field">
-          <label for="regAvatarFile">صورة شخصية اختيارية (تُحمى وفق إعدادات الخصوصية)</label>
-          <input id="regAvatarFile" type="file" accept="image/png,image/jpeg,image/webp">
-          <small id="avatarHint">الحد الأقصى 2 ميجابايت — يمكنك إخفاء الصورة إلا للمتوافقين لاحقاً.</small>
-          <img id="avatarPreview" alt="" style="display:none;width:82px;height:82px;border-radius:14px;object-fit:cover;margin-top:6px;">
-        </div>
-
-        <button class="btn btn-primary btn-block" type="submit">إنشاء الحساب والانتقال للتوثيق</button>
+        <button type="submit" class="btn btn-primary btn-block">إنشاء حساب وإرسال رمز التحقق</button>
       </form>
     </div>
   </main>
 
-  <%- include('partials/widgets') %>
-
   <script>
     (function () {
-      const govMap = <%- JSON.stringify(governorateCities || {}).replace(/</g, '\\u003c') %>;
+      const tabs = document.querySelectorAll('.auth-tab');
       const loginForm = document.getElementById('loginForm');
-      const regForm = document.getElementById('registerForm');
-      document.querySelectorAll('.tab-btn').forEach(btn => {
+      const registerForm = document.getElementById('registerForm');
+      const govCities = <%- JSON.stringify(governorateCities) %>;
+      const govSelect = document.getElementById('regGov');
+      const citySelect = document.getElementById('regCity');
+
+      tabs.forEach(btn => {
         btn.addEventListener('click', () => {
+          tabs.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
           const isReg = btn.dataset.tab === 'register';
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
           loginForm.style.display = isReg ? 'none' : 'grid';
-          regForm.style.display = isReg ? 'grid' : 'none';
+          registerForm.style.display = isReg ? 'grid' : 'none';
         });
       });
 
-      const govSel = document.getElementById('regGov');
-      const citySel = document.getElementById('regCity');
-      function fillCities() {
-        const list = govMap[govSel.value] || [];
-        citySel.innerHTML = '';
-        if (!list.length) {
-          citySel.innerHTML = '<option value="">اختر المحافظة أولاً</option>';
-          return;
-        }
-        list.forEach(c => {
+      function populateCities() {
+        if (!govSelect || !citySelect) return;
+        const cities = govCities[govSelect.value] || [];
+        citySelect.innerHTML = '';
+        cities.forEach(c => {
           const opt = document.createElement('option');
-          opt.value = c; opt.textContent = c;
-          citySel.appendChild(opt);
+          opt.value = c;
+          opt.textContent = c;
+          citySelect.appendChild(opt);
         });
       }
-      govSel.addEventListener('change', fillCities);
 
-      const fileInput = document.getElementById('regAvatarFile');
-      const hidden = document.getElementById('regAvatarBase64');
-      const preview = document.getElementById('avatarPreview');
-      const hint = document.getElementById('avatarHint');
-      fileInput.addEventListener('change', () => {
-        const file = fileInput.files && fileInput.files[0];
-        if (!file) { hidden.value = ''; preview.style.display = 'none'; return; }
-        if (file.size > 2.2 * 1024 * 1024) {
-          hint.textContent = 'الصورة أكبر من 2 ميجابايت، يرجى اختيار صورة أصغر.';
-          fileInput.value = ''; return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => {
-          hidden.value = reader.result;
-          preview.src = reader.result;
-          preview.style.display = 'block';
-          hint.textContent = 'تم تجهيز الصورة بنجاح.';
-        };
-        reader.readAsDataURL(file);
-      });
+      if (govSelect) {
+        govSelect.addEventListener('change', populateCities);
+        populateCities();
+      }
 
-      // منع الضغط المزدوج أثناء الإرسال
-      [loginForm, regForm].forEach(form => {
-        form.addEventListener('submit', () => {
-          const btn = form.querySelector('button[type="submit"]');
-          if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'جاري التنفيذ...';
+      const avatarFile = document.getElementById('avatarFile');
+      const avatarHidden = document.getElementById('avatarBase64');
+      if (avatarFile && avatarHidden) {
+        avatarFile.addEventListener('change', () => {
+          const file = avatarFile.files && avatarFile.files[0];
+          if (!file) { avatarHidden.value = ''; return; }
+          if (file.size > 2.5 * 1024 * 1024) {
+            alert('حجم الصورة يجب ألا يتجاوز 2.5 ميجابايت.');
+            avatarFile.value = '';
+            avatarHidden.value = '';
+            return;
           }
+          const reader = new FileReader();
+          reader.onload = () => { avatarHidden.value = reader.result; };
+          reader.readAsDataURL(file);
         });
-      });
+      }
     })();
   </script>
 </body>
