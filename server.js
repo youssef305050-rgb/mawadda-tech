@@ -21,15 +21,17 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-// إعداد إرسال الإيميل عبر Gmail SMTP باستخدام App Password
+// إعداد إرسال الإيميل عبر Gmail SMTP باستخدام بورت 587 (STARTTLS)
 const mailTransporter = nodemailer.createTransport({
   host: 'smtp.gmail.com',
-  port: 465,
-  secure: true,
+  port: 587,
+  secure: false,
+  requireTLS: true,
   auth: {
     user: (process.env.EMAIL_USER || '').trim(),
     pass: (process.env.EMAIL_PASS || '').trim()
-  }
+  },
+  connectionTimeout: 10000
 });
 
 async function sendOtpEmail(toEmail, otpCode, userName = 'عضو مودة تك') {
