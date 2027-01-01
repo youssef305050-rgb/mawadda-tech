@@ -42,15 +42,24 @@ async function sendOtpEmail(toEmail, otpCode, userName = 'عضو مودة تك')
   try {
     const res = await fetch(webhookUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         to: toEmail,
         subject: 'رمز التحقق (OTP) — منصة مودة تك',
         html
       })
     });
+
     const text = await res.text();
-    const data = JSON.parse(text);
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      console.error('OTP Webhook non-JSON response (status ' + res.status + '):', text.slice(0, 200));
+      return false;
+    }
+
     if (!data.ok) {
       console.error('OTP Webhook error:', data.error);
       return false;
