@@ -29,31 +29,42 @@
     <% } else { %>
       <div style="display:grid;gap:12px;">
         <% conversations.forEach(c => { %>
-          <a href="/chat/<%= c.partner.id %>" class="card" style="display:flex;align-items:center;gap:14px;padding:14px 16px;text-decoration:none;color:inherit;">
-            <% if (c.showAvatar && c.partner.avatar) { %>
-              <img class="avatar" src="<%= c.partner.avatar %>" alt="<%= c.partner.name %>" style="width:56px;height:56px;">
-            <% } else { %>
-              <div class="avatar-lock" style="width:56px;height:56px;font-size:1.15rem;"><%= (c.partner.name || 'م').trim().charAt(0) %></div>
-            <% } %>
+          <div class="card" style="display:flex;align-items:center;gap:14px;padding:14px 16px;">
+            <a href="/chat/<%= c.partner.id %>" style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;text-decoration:none;color:inherit;">
+              <% if (c.showAvatar && c.partner.avatar) { %>
+                <img class="avatar" src="<%= c.partner.avatar %>" alt="<%= c.partner.name %>" style="width:56px;height:56px;flex-shrink:0;">
+              <% } else { %>
+                <div class="avatar-lock" style="width:56px;height:56px;font-size:1.15rem;flex-shrink:0;"><%= (c.partner.name || 'م').trim().charAt(0) %></div>
+              <% } %>
 
-            <div style="flex:1;min-width:0;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong style="color:var(--primary);font-size:1rem;">
-                  <%= c.partner.name %>
-                  <% if (c.partner.verified) { %><span class="badge badge-ok">✔</span><% } %>
-                  <span class="badge badge-match"><%= c.matchScore %>%</span>
-                </strong>
-                <span class="muted" style="font-size:.78rem;"><%= c.lastTime %></span>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="color:var(--primary);font-size:1rem;">
+                    <%= c.partner.name %>
+                    <% if (c.partner.verified) { %><span class="badge badge-ok">✔</span><% } %>
+                    <span class="badge badge-match"><%= c.matchScore %>%</span>
+                  </strong>
+                  <span class="muted" style="font-size:.78rem;"><%= c.lastTime %></span>
+                </div>
+                <div class="muted" style="font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">
+                  <%= c.lastSenderIsMe ? 'أنت: ' : '' %><%= c.lastText %>
+                </div>
+                <div class="badges" style="margin-top:5px;">
+                  <span class="badge"><%= c.totalMessages %> رسالة</span>
+                  <% if (c.flaggedCount > 0) { %><span class="badge badge-danger"><%= c.flaggedCount %> تنبيه</span><% } %>
+                </div>
               </div>
-              <div class="muted" style="font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">
-                <%= c.lastSenderIsMe ? 'أنت: ' : '' %><%= c.lastText %>
-              </div>
-              <div class="badges" style="margin-top:5px;">
-                <span class="badge"><%= c.totalMessages %> رسالة</span>
-                <% if (c.flaggedCount > 0) { %><span class="badge badge-danger"><%= c.flaggedCount %> تنبيه</span><% } %>
-              </div>
-            </div>
-          </a>
+            </a>
+
+            <form action="/inbox/delete/<%= c.partner.id %>" method="POST"
+                  onsubmit="return confirm('هل أنت متأكد من حذف هذه المحادثة بالكامل؟');"
+                  style="flex-shrink:0;margin:0;">
+              <button type="submit" class="btn btn-outline btn-sm"
+                      style="color:#b91c1c;border-color:#fecaca;background:#fff5f5;">
+                حذف
+              </button>
+            </form>
+          </div>
         <% }) %>
       </div>
     <% } %>

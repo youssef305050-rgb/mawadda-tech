@@ -1550,6 +1550,33 @@ app.get('/inbox', requireAuth, (req, res) => {
   res.render('inbox', { conversations: convs });
 });
 
+app.post('/inbox/delete/:id', requireAuth, (req, res) => {
+  const targetId = Number(req.params.id);
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    return res.redirect('/inbox');
+  }
+
+  const key = db.getConversationKey(req.user.id, targetId);
+  if (db.state.directMessages && Object.prototype.hasOwnProperty.call(db.state.directMessages, key)) {
+    delete db.state.directMessages[key];
+    if (Array.isArray(db.state.moderationFlags)) {
+      db.state.moderationFlags = db.state.moderationFlags.filter(
+        f => !(f.sourceType === 'direct_message' && String(f.sourceKey) === String(key))
+      );
+    }
+    db.saveDatabase();
+  }
+
+  const wantsJson =
+    req.headers['x-requested-with'] === 'XMLHttpRequest' ||
+    String(req.headers.accept || '').includes('application/json');
+
+  if (wantsJson) {
+    return res.json({ ok: true });
+  }
+  return res.redirect('/inbox');
+});
+
 app.get('/chat/:id', requireAuth, (req, res) => {
   const target = findUserById(req.params.id);
   if (!target || Number(target.id) === Number(req.user.id) || target.isBanned) {
