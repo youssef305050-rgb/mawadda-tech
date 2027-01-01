@@ -71,6 +71,71 @@ async function sendOtpEmail(toEmail, otpCode, userName = 'عضو مودة تك')
   }
 }
 
+// إعداد إرسال رمز التحقق (OTP) تلقائياً عبر واتساب باستخدام Green-API
+async function sendOtpWhatsApp(phone, otpCode, userName = 'عضو مودة تك') {
+  const idInstance = (process.env.GREEN_ID_INSTANCE || '').trim();
+  const apiToken = (process.env.GREEN_API_TOKEN || '').trim();
+  const apiUrl = (process.env.GREEN_API_URL || 'https://7107.api.greenapi.com').trim().replace(/\/+$/, '');
+
+  const cleanDigits = String(phone || '').replace(/\D/g, '');
+  if (!cleanDigits) {
+    console.warn('⚠️ Target phone is missing for WhatsApp OTP.');
+    return { sent: false, error: 'رقم الهاتف غير متوفر.' };
+  }
+
+  const intlPhone = cleanDigits.startsWith('20')
+    ? cleanDigits
+    : cleanDigits.startsWith('0')
+      ? `2${cleanDigits}`
+      : `20${cleanDigits}`;
+
+  const message =
+    `أهلاً بك يا ${userName} في منصة مودة تك 🌿\n` +
+    `رمز التحقق (OTP) الخاص بحسابك هو: *${otpCode}*\n` +
+    `صالح لمدة 10 دقائق. لا تشاركه مع أي شخص حفاظاً على أمان حسابك.`;
+
+  if (!idInstance || !apiToken) {
+    console.warn('⚠️ GREEN_ID_INSTANCE or GREEN_API_TOKEN missing.');
+    return { sent: false, error: 'إعدادات Green-API غير مكتملة على Railway.' };
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    const url = `${apiUrl}/waInstance${idInstance}/sendMessage/${apiToken}`;
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chatId: `${intlPhone}@c.us`,
+        message
+      }),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+
+    const rawText = await res.text();
+    let data = {};
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      console.error('WhatsApp API non-JSON response (status ' + res.status + '):', rawText.slice(0, 200));
+      return { sent: false, error: 'رد غير متوقع من بوابة واتساب.' };
+    }
+
+    if (res.ok && data.idMessage) {
+      return { sent: true, idMessage: data.idMessage };
+    }
+
+    console.error('WhatsApp API error (status ' + res.status + '):', data);
+    return { sent: false, error: data.message || 'تعذر إرسال رسالة واتساب.' };
+  } catch (err) {
+    console.error('WhatsApp OTP send error:', err.message);
+    return { sent: false, error: err.message };
+  }
+}
+
 // لا يوجد باسورد أدمن ثابت داخل الكود — يُقرأ حصرياً من .env
 const SESSION_COOKIE = 'mw_session';
 const ADMIN_COOKIE = 'mw_admin';
@@ -630,6 +695,7 @@ app.post('/login', authLimiter, async (req, res) => {
     preferences: { lifestyle, ambition, family },
     verified: false,
     emailVerified: false,
+    phoneVerified: false,
     kycStatus: 'unverified',
     isVip: false,
     isBanned: false,
@@ -644,6 +710,7 @@ app.post('/login', authLimiter, async (req, res) => {
   db.state.userOverrides[newId] = {
     verified: false,
     emailVerified: false,
+    phoneVerified: false,
     kycStatus: 'unverified',
     isVip: false,
     isBanned: false
@@ -657,15 +724,20 @@ app.post('/login', authLimiter, async (req, res) => {
     demoPreview: !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true' ? otpCode : null
   };
 
-  // إرسال إيميل التحقق في الخلفية بدون تعطيل استجابة التسجيل
-  sendOtpEmail(normalizedEmail, otpCode, name)
-    .then(sent => {
-      if (!sent && db.state.otpCodes[newId] && (!IS_PROD || process.env.ALLOW_DEMO_OTP === 'true')) {
+  // إرسال رمز التحقق في الخلفية عبر الإيميل وواتساب دون تعطيل التسجيل
+  Promise.allSettled([
+    sendOtpEmail(normalizedEmail, otpCode, name),
+    sendOtpWhatsApp(normalizedPhone, otpCode, name)
+  ])
+    .then(([emailRes, waRes]) => {
+      const emailOk = emailRes.status === 'fulfilled' && Boolean(emailRes.value);
+      const waOk = waRes.status === 'fulfilled' && Boolean(waRes.value?.sent);
+      if (!emailOk && !waOk && db.state.otpCodes[newId] && (!IS_PROD || process.env.ALLOW_DEMO_OTP === 'true')) {
         db.state.otpCodes[newId].demoPreview = otpCode;
         db.saveDatabase();
       }
     })
-    .catch(err => console.error('Background OTP email error:', err.message));
+    .catch(err => console.error('Background OTP delivery error:', err.message));
 
   db.saveDatabase();
   db.syncUserToMySQL(newUser);
@@ -687,20 +759,30 @@ app.get('/logout', (req, res) => {
 });
 
 app.post('/api/otp/request', requireAuth, authLimiter, async (req, res) => {
-  const channel = req.body.channel === 'email' ? 'email' : 'demo';
+  const rawChannel = String(req.body.channel || 'demo').toLowerCase();
+  const channel = ['email', 'whatsapp', 'phone', 'demo'].includes(rawChannel) ? rawChannel : 'demo';
   const code = sec.generateOtpCode();
   const canShowDemo = !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true';
 
   let emailSent = false;
+  let waSent = false;
+  let waError = null;
+
   if (channel === 'email') {
     emailSent = await sendOtpEmail(req.user.email, code, req.user.name);
+  } else if (channel === 'whatsapp' || channel === 'phone') {
+    const waRes = await sendOtpWhatsApp(req.user.phone, code, req.user.name);
+    waSent = Boolean(waRes?.sent);
+    waError = waRes?.error || null;
   }
+
+  const delivered = emailSent || waSent;
 
   db.state.otpCodes[req.user.id] = {
     codeHash: sec.sha256(code),
     expiresAt: Date.now() + 10 * 60 * 1000,
     attempts: 0,
-    demoPreview: canShowDemo && (!emailSent || channel === 'demo') ? code : null
+    demoPreview: canShowDemo && (!delivered || channel === 'demo') ? code : null
   };
   db.saveDatabase();
 
@@ -715,9 +797,21 @@ app.post('/api/otp/request', requireAuth, authLimiter, async (req, res) => {
     });
   }
 
+  if (channel === 'whatsapp' || channel === 'phone') {
+    return res.json({
+      ok: waSent || canShowDemo,
+      whatsappSent: waSent,
+      message: waSent
+        ? `تم إرسال رمز التحقق تلقائياً عبر واتساب إلى الرقم: ${req.user.phone}`
+        : `تعذر الإرسال التلقائي عبر واتساب (${waError || 'راجع إعدادات Green-API على Railway'}).${canShowDemo ? ` الرمز التجريبي الحالي: ${code}` : ''}`,
+      demoCode: canShowDemo && !waSent ? code : null
+    });
+  }
+
   res.json({
     ok: true,
     emailSent: false,
+    whatsappSent: false,
     message: `تم تحديث رمز التحقق التجريبي بنجاح: ${code}`,
     demoCode: canShowDemo ? code : null
   });
@@ -739,9 +833,9 @@ app.post('/api/otp/verify', requireAuth, authLimiter, (req, res) => {
   }
 
   delete db.state.otpCodes[req.user.id];
-  applyUserUpdate(req.user.id, { emailVerified: true });
+  applyUserUpdate(req.user.id, { emailVerified: true, phoneVerified: true });
   db.saveDatabase();
-  res.json({ ok: true, message: 'تم تأكيد البريد الإلكتروني بنجاح!' });
+  res.json({ ok: true, message: 'تم تأكيد رمز التحقق بنجاح!' });
 });
 
 // ==========================================
