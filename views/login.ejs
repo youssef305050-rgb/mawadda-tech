@@ -8,13 +8,88 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    .auth-wrap { max-width:680px; margin:34px auto; padding:0 16px; }
+    .top-utility-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      direction: ltr;
+    }
+    .admin-quick-btn {
+      background: #1f4d3f;
+      color: #fff;
+      text-decoration: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      transition: opacity 0.2s ease;
+    }
+    .admin-quick-btn:hover {
+      opacity: 0.9;
+    }
+    .lang-switcher select {
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid #d1dbd6;
+      background: #fff;
+      color: #1f4d3f;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: 'Cairo', sans-serif;
+      cursor: pointer;
+    }
+    .goog-te-banner-frame.skiptranslate,
+    .goog-te-gadget-simple img,
+    body > .skiptranslate {
+      display: none !important;
+    }
+    body {
+      top: 0 !important;
+    }
+    .auth-wrap { max-width:680px; margin:72px auto 34px; padding:0 16px; }
     .auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#edf2ee; padding:5px; border-radius:12px; margin-bottom:18px; }
     .auth-tab { border:0; background:transparent; padding:10px; border-radius:9px; font-weight:700; color:var(--muted); cursor:pointer; }
     .auth-tab.active { background:#fff; color:var(--primary); box-shadow:0 2px 8px rgba(0,0,0,.06); }
+    .password-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .password-wrapper input {
+      width: 100%;
+      padding-left: 42px;
+    }
+    .toggle-password-btn {
+      position: absolute;
+      left: 10px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      color: #4b5c55;
+      padding: 4px;
+      line-height: 1;
+    }
+    .password-match-error {
+      color: #c0392b;
+      font-size: 12px;
+      margin-top: 4px;
+      display: none;
+    }
   </style>
 </head>
 <body>
+  <!-- شريط علوي ثابت: لوحة الإدارة ومغيّر اللغة -->
+  <div class="top-utility-bar">
+    <a href="/admin" class="admin-quick-btn">لوحة الإدارة</a>
+    <div id="google_translate_element" class="lang-switcher"></div>
+  </div>
+
   <main class="auth-wrap">
     <div class="card" style="padding:26px;">
       <div style="text-align:center;margin-bottom:18px;">
@@ -41,7 +116,10 @@
 
         <div class="field">
           <label for="loginPassword">كلمة المرور</label>
-          <input id="loginPassword" name="password" type="password" placeholder="أدخل كلمة المرور" autocomplete="current-password" required>
+          <div class="password-wrapper">
+            <input id="loginPassword" name="password" type="password" placeholder="أدخل كلمة المرور" autocomplete="current-password" required>
+            <button type="button" class="toggle-password-btn" data-target="loginPassword" aria-label="إظهار أو إخفاء كلمة المرور">👁️</button>
+          </div>
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">دخول إلى المنصة</button>
@@ -80,15 +158,26 @@
         <div class="grid-2">
           <div class="field">
             <label for="regPassword">كلمة المرور</label>
-            <input id="regPassword" name="password" type="password" minlength="8" placeholder="8 أحرف على الأقل" required>
+            <div class="password-wrapper">
+              <input id="regPassword" name="password" type="password" minlength="8" placeholder="8 أحرف على الأقل" required>
+              <button type="button" class="toggle-password-btn" data-target="regPassword" aria-label="إظهار أو إخفاء كلمة المرور">👁️</button>
+            </div>
           </div>
           <div class="field">
-            <label for="regAge">العمر</label>
-            <input id="regAge" name="age" type="number" min="18" max="75" value="25" required>
+            <label for="regConfirmPassword">تأكيد كلمة المرور</label>
+            <div class="password-wrapper">
+              <input id="regConfirmPassword" name="confirmPassword" type="password" minlength="8" placeholder="أعد كتابة كلمة المرور" required>
+              <button type="button" class="toggle-password-btn" data-target="regConfirmPassword" aria-label="إظهار أو إخفاء تأكيد كلمة المرور">👁️</button>
+            </div>
+            <div id="passwordMatchError" class="password-match-error">كلمتا المرور غير متطابقتين.</div>
           </div>
         </div>
 
         <div class="grid-2">
+          <div class="field">
+            <label for="regAge">العمر</label>
+            <input id="regAge" name="age" type="number" min="18" max="75" value="25" required>
+          </div>
           <div class="field">
             <label for="regGov">المحافظة</label>
             <select id="regGov" name="governorate" required>
@@ -97,17 +186,20 @@
               <% }) %>
             </select>
           </div>
-          <div class="field">
-            <label for="regCity">المدينة / المنطقة</label>
-            <select id="regCity" name="city" required></select>
-          </div>
         </div>
 
         <div class="grid-2">
           <div class="field">
+            <label for="regCity">المدينة / المنطقة</label>
+            <select id="regCity" name="city" required></select>
+          </div>
+          <div class="field">
             <label for="regJob">المهنة</label>
             <input id="regJob" name="job" type="text" placeholder="مثال: مهندس برمجيات">
           </div>
+        </div>
+
+        <div class="grid-2">
           <div class="field">
             <label for="regEdu">المؤهل الدراسي</label>
             <select id="regEdu" name="education">
@@ -117,9 +209,6 @@
               <option value="متوسط">متوسط</option>
             </select>
           </div>
-        </div>
-
-        <div class="grid-2">
           <div class="field">
             <label for="regMarital">الحالة الاجتماعية</label>
             <select id="regMarital" name="maritalStatus">
@@ -128,15 +217,16 @@
               <option value="أرمل / أرملة">أرمل / أرملة</option>
             </select>
           </div>
-          <div class="field">
-            <label for="regIncome">المستوى المادي</label>
-            <select id="regIncome" name="incomeTier">
-              <option value="متوسط">متوسط</option>
-              <option value="فوق المتوسط">فوق المتوسط</option>
-              <option value="ممتاز">ممتاز</option>
-              <option value="محدود">محدود</option>
-            </select>
-          </div>
+        </div>
+
+        <div class="field">
+          <label for="regIncome">المستوى المادي</label>
+          <select id="regIncome" name="incomeTier">
+            <option value="متوسط">متوسط</option>
+            <option value="فوق المتوسط">فوق المتوسط</option>
+            <option value="ممتاز">ممتاز</option>
+            <option value="محدود">محدود</option>
+          </select>
         </div>
 
         <div class="field">
@@ -153,6 +243,19 @@
       </form>
     </div>
   </main>
+
+  <script>
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement(
+        {
+          pageLanguage: 'ar',
+          autoDisplay: false
+        },
+        'google_translate_element'
+      );
+    }
+  </script>
+  <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 
   <script>
     (function () {
@@ -172,6 +275,50 @@
           registerForm.style.display = isReg ? 'grid' : 'none';
         });
       });
+
+      document.querySelectorAll('.toggle-password-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const input = document.getElementById(btn.dataset.target);
+          if (!input) return;
+          if (input.type === 'password') {
+            input.type = 'text';
+            btn.textContent = '🙈';
+          } else {
+            input.type = 'password';
+            btn.textContent = '👁️';
+          }
+        });
+      });
+
+      const regPass = document.getElementById('regPassword');
+      const confirmPass = document.getElementById('regConfirmPassword');
+      const errorEl = document.getElementById('passwordMatchError');
+
+      function validatePasswordMatch() {
+        if (!regPass || !confirmPass || !errorEl) return true;
+        if (confirmPass.value && regPass.value !== confirmPass.value) {
+          errorEl.style.display = 'block';
+          confirmPass.setCustomValidity('كلمتا المرور غير متطابقتين.');
+          return false;
+        }
+        errorEl.style.display = 'none';
+        confirmPass.setCustomValidity('');
+        return true;
+      }
+
+      if (regPass && confirmPass) {
+        regPass.addEventListener('input', validatePasswordMatch);
+        confirmPass.addEventListener('input', validatePasswordMatch);
+      }
+
+      if (registerForm) {
+        registerForm.addEventListener('submit', e => {
+          if (!validatePasswordMatch()) {
+            e.preventDefault();
+            confirmPass.focus();
+          }
+        });
+      }
 
       function populateCities() {
         if (!govSelect || !citySelect) return;
