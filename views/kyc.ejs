@@ -17,8 +17,11 @@
       <p class="muted" style="margin:4px 0 0;">جميع المستندات تُحفظ داخل مجلد محمي خاص بالإدارة ولا تُعرض لأي عضو آخر.</p>
     </div>
 
+    <% if (pendingStep && newCode) { %>
+      <div class="alert alert-warn">تم إرسال رمز التحقق إلى حسابك، وكود العضوية المقترح هو <strong><%= newCode %></strong>. لن يُحفظ حسابك على النظام أو يتم تسجيل دخولك إلا بعد تأكيد رمز OTP أدناه.</div>
+    <% } %>
     <% if (welcome && newCode) { %>
-      <div class="alert alert-ok">أهلاً بك في مودة تك! تم إنشاء حسابك بنجاح وكود عضويتك هو <strong><%= newCode %></strong>. أكمل تأكيد رمز OTP ثم ارفع مستندات التوثيق للحصول على الشارة الخضراء.</div>
+      <div class="alert alert-ok">أهلاً بك في مودة تك! تم إتمام تسجيل حسابك بنجاح وكود عضويتك هو <strong><%= newCode %></strong>. يمكنك الآن رفع مستندات التوثيق للحصول على الشارة الخضراء.</div>
     <% } %>
     <% if (submitted) { %><div class="alert alert-ok">تم استلام مستندات التوثيق بنجاح وهي الآن قيد مراجعة الإدارة.</div><% } %>
     <% if (error) { %><div class="alert alert-err"><%= error %></div><% } %>
@@ -27,24 +30,20 @@
     <div class="card" style="padding:20px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <h2 style="margin:0;font-size:1.1rem;color:var(--primary);">1. تأكيد البريد والهاتف (OTP)</h2>
-        <% if (currentUser && (currentUser.emailVerified || currentUser.phoneVerified)) { %>
+        <% if (activeUser && (activeUser.emailVerified || activeUser.phoneVerified)) { %>
           <span class="badge badge-ok">مؤكد ✓</span>
         <% } else { %>
           <span class="badge badge-warn">غير مؤكد بعد</span>
         <% } %>
       </div>
 
-      <p class="muted" style="margin:0 0 12px;">اضغط لإرسال رمز التحقق تلقائياً إلى <strong>واتساب</strong> هاتفك أو إلى <strong>بريدك الإلكتروني</strong>، ثم أدخل الرمز المكوّن من 6 أرقام لتفعيل التحقق من حسابك.</p>
+      <p class="muted" style="margin:0 0 12px;">اضغط لإرسال رمز التحقق تلقائياً إلى <strong>واتساب</strong> هاتفك أو إلى <strong>بريدك الإلكتروني</strong>، ثم أدخل الرمز المكوّن من 6 أرقام لإتمام التسجيل وتفعيل التحقق.</p>
 
-      <div id="otpDemoBox" class="alert alert-warn" style="display:<%= otpDemoCode ? 'block' : 'none' %>;margin-bottom:12px;">
-        رمز التحقق الحالي (محاكاة جامعية): <strong><%= otpDemoCode || '' %></strong>
-      </div>
       <div id="otpStatus" class="alert" style="display:none;margin-bottom:12px;"></div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
         <button type="button" class="btn btn-primary" id="btnOtpWhatsApp">إرسال الرمز عبر واتساب</button>
         <button type="button" class="btn btn-outline" id="btnOtpEmail">إرسال الرمز إلى البريد الإلكتروني</button>
-        <button type="button" class="btn btn-outline" id="btnOtpDemo">توليد رمز تجريبي جديد</button>
       </div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
@@ -57,62 +56,63 @@
     </div>
 
     <!-- 2. رفع مستندات توثيق الهوية -->
-    <div class="card" style="padding:20px;">
-      <h2 style="margin:0 0 12px;font-size:1.1rem;color:var(--primary);">2. رفع مستندات توثيق الهوية</h2>
+    <% if (!isPendingStep) { %>
+      <div class="card" style="padding:20px;">
+        <h2 style="margin:0 0 12px;font-size:1.1rem;color:var(--primary);">2. رفع مستندات توثيق الهوية</h2>
 
-      <% if (latestKyc) { %>
-        <div class="alert <%= latestKyc.status === 'approved' ? 'alert-ok' : latestKyc.status === 'rejected' ? 'alert-err' : 'alert-warn' %>" style="margin-bottom:14px;">
-          حالة آخر طلب توثيق: <strong><%= statusLabels[latestKyc.status] || latestKyc.status %></strong>
-          <% if (latestKyc.adminNotes) { %> — ملاحظة الإدارة: <%= latestKyc.adminNotes %><% } %>
-        </div>
-      <% } %>
-
-      <form id="kycForm" method="POST" action="/kyc" style="display:grid;gap:14px;">
-        <input type="hidden" name="idFrontBase64" id="idFrontBase64">
-        <input type="hidden" name="idBackBase64" id="idBackBase64">
-        <input type="hidden" name="medicalBase64" id="medicalBase64">
-        <input type="hidden" name="criminalBase64" id="criminalBase64">
-
-        <div class="field">
-          <label for="nationalId">الرقم القومي المصري (14 رقم)</label>
-          <input id="nationalId" name="nationalId" type="text" maxlength="14" pattern="[0-9]{14}" placeholder="أدخل 14 رقم بدقة" required>
-          <small>يتم تشفير الرقم وحفظ بصمته (Hash) فقط لمنع إنشاء حسابات مكررة أو وهمية.</small>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="idFrontFile">وجه البطاقة الشخصية (مطلوب)</label>
-            <input id="idFrontFile" type="file" accept="image/png,image/jpeg,image/webp" required>
-            <small>الحد الأقصى 1.8 ميجابايت</small>
+        <% if (latestKyc) { %>
+          <div class="alert <%= latestKyc.status === 'approved' ? 'alert-ok' : latestKyc.status === 'rejected' ? 'alert-err' : 'alert-warn' %>" style="margin-bottom:14px;">
+            حالة آخر طلب توثيق: <strong><%= statusLabels[latestKyc.status] || latestKyc.status %></strong>
+            <% if (latestKyc.adminNotes) { %> — ملاحظة الإدارة: <%= latestKyc.adminNotes %><% } %>
           </div>
-          <div class="field">
-            <label for="idBackFile">ظهر البطاقة الشخصية (مطلوب)</label>
-            <input id="idBackFile" type="file" accept="image/png,image/jpeg,image/webp" required>
-            <small>الحد الأقصى 1.8 ميجابايت</small>
-          </div>
-        </div>
+        <% } %>
 
-        <div class="grid-2">
-          <div class="field">
-            <label for="medicalFile">شهادة الفحص الطبي قبل الزواج (اختياري)</label>
-            <input id="medicalFile" type="file" accept="image/png,image/jpeg,image/webp">
-          </div>
-          <div class="field">
-            <label for="criminalFile">فيش وتشبيه حديث (اختياري)</label>
-            <input id="criminalFile" type="file" accept="image/png,image/jpeg,image/webp">
-          </div>
-        </div>
+        <form id="kycForm" method="POST" action="/kyc" style="display:grid;gap:14px;">
+          <input type="hidden" name="idFrontBase64" id="idFrontBase64">
+          <input type="hidden" name="idBackBase64" id="idBackBase64">
+          <input type="hidden" name="medicalBase64" id="medicalBase64">
+          <input type="hidden" name="criminalBase64" id="criminalBase64">
 
-        <button type="submit" class="btn btn-primary btn-block">إرسال مستندات التوثيق للمراجعة</button>
-      </form>
-    </div>
+          <div class="field">
+            <label for="nationalId">الرقم القومي المصري (14 رقم)</label>
+            <input id="nationalId" name="nationalId" type="text" maxlength="14" pattern="[0-9]{14}" placeholder="أدخل 14 رقم بدقة" required>
+            <small>يتم تشفير الرقم وحفظ بصمته (Hash) فقط لمنع إنشاء حسابات مكررة أو وهمية.</small>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="idFrontFile">وجه البطاقة الشخصية (مطلوب)</label>
+              <input id="idFrontFile" type="file" accept="image/png,image/jpeg,image/webp" required>
+              <small>الحد الأقصى 1.8 ميجابايت</small>
+            </div>
+            <div class="field">
+              <label for="idBackFile">ظهر البطاقة الشخصية (مطلوب)</label>
+              <input id="idBackFile" type="file" accept="image/png,image/jpeg,image/webp" required>
+              <small>الحد الأقصى 1.8 ميجابايت</small>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="medicalFile">شهادة الفحص الطبي قبل الزواج (اختياري)</label>
+              <input id="medicalFile" type="file" accept="image/png,image/jpeg,image/webp">
+            </div>
+            <div class="field">
+              <label for="criminalFile">فيش وتشبيه حديث (اختياري)</label>
+              <input id="criminalFile" type="file" accept="image/png,image/jpeg,image/webp">
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">إرسال مستندات التوثيق للمراجعة</button>
+        </form>
+      </div>
+    <% } %>
   </main>
 
   <%- include('partials/widgets') %>
 
   <script>
     (function () {
-      const demoBox = document.getElementById('otpDemoBox');
       const statusEl = document.getElementById('otpStatus');
       const otpInput = document.getElementById('otpInput');
 
@@ -132,10 +132,6 @@
             body: JSON.stringify({ channel })
           });
           const data = await res.json();
-          if (data.demoCode && demoBox) {
-            demoBox.innerHTML = 'رمز التحقق الحالي (محاكاة جامعية): <strong>' + data.demoCode + '</strong>';
-            demoBox.style.display = 'block';
-          }
           if (data.message) {
             showStatus(data.message, !data.ok);
           }
@@ -147,7 +143,6 @@
 
       document.getElementById('btnOtpWhatsApp')?.addEventListener('click', () => requestOtp('whatsapp'));
       document.getElementById('btnOtpEmail')?.addEventListener('click', () => requestOtp('email'));
-      document.getElementById('btnOtpDemo')?.addEventListener('click', () => requestOtp('demo'));
 
       document.getElementById('btnOtpVerify')?.addEventListener('click', async () => {
         const code = (otpInput?.value || '').trim();
@@ -160,7 +155,12 @@
           });
           const data = await res.json();
           showStatus(data.message || data.error || 'تم التحقق', !data.ok);
-          if (data.ok) setTimeout(() => location.reload(), 900);
+          if (data.ok) {
+            setTimeout(() => {
+              if (data.redirectTo) window.location.href = data.redirectTo;
+              else location.reload();
+            }, 800);
+          }
         } catch (e) {
           showStatus('تعذر التحقق من الرمز حالياً.', true);
         }

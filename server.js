@@ -138,6 +138,7 @@ async function sendOtpWhatsApp(phone, otpCode, userName = 'عضو مودة تك'
 
 // لا يوجد باسورد أدمن ثابت داخل الكود — يُقرأ حصرياً من .env
 const SESSION_COOKIE = 'mw_session';
+const PENDING_REG_COOKIE = 'mw_pending_reg';
 const ADMIN_COOKIE = 'mw_admin';
 const FREE_DAILY_NEW_CHATS = 3;
 const VIP_DEFAULT_AMOUNT = 199;
@@ -333,6 +334,20 @@ function getAuthenticatedUser(req) {
   return user;
 }
 
+function getPendingRegistration(req) {
+  if (!db.state.pendingRegistrations) db.state.pendingRegistrations = {};
+  const token = req.cookies[PENDING_REG_COOKIE];
+  const payload = sec.verifySignedToken(token, RUNTIME_SESSION_SECRET);
+  if (!payload || !payload.regKey) return null;
+  const entry = db.state.pendingRegistrations[payload.regKey];
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    delete db.state.pendingRegistrations[payload.regKey];
+    return null;
+  }
+  return { regKey: payload.regKey, entry };
+}
+
 function isAdminAuthenticated(req) {
   const token = req.cookies[ADMIN_COOKIE];
   const payload = sec.verifySignedToken(token, ADMIN_TOKEN_SECRET);
@@ -413,9 +428,12 @@ function generateMemberCode() {
 // حقن البيانات المشتركة داخل جميع قوالب EJS
 app.use((req, res, next) => {
   req.user = getAuthenticatedUser(req);
+  req.pendingReg = getPendingRegistration(req);
   req.isAdmin = isAdminAuthenticated(req);
 
-  res.locals.currentUser = req.user ? sec.sanitizeUserForViewSafe?.(req.user) || db.sanitizeUserForView(req.user) : null;
+  const activeUserForView = req.user || (req.pendingReg ? req.pendingReg.entry.draftUser : null);
+  res.locals.currentUser = activeUserForView ? db.sanitizeUserForView(activeUserForView) : null;
+  res.locals.isPendingRegistration = Boolean(!req.user && req.pendingReg);
   res.locals.inboxCount = req.user ? db.getInboxCount(req.user.id) : 0;
   res.locals.hasGuardian = Boolean(req.user && db.state.guardians[req.user.id]?.isActive);
   res.locals.isAdminLoggedIn = req.isAdmin;
@@ -599,13 +617,14 @@ app.post('/login', authLimiter, async (req, res) => {
       }
     }
 
+    clearAuthCookie(req, res, PENDING_REG_COOKIE);
     const token = sec.signToken({ uid: matched.id }, RUNTIME_SESSION_SECRET, 7 * 86400);
     setSignedCookie(req, res, SESSION_COOKIE, token, 7 * 86400);
     db.logUserLogin(matched, req.ip, 'login');
     return res.redirect('/');
   }
 
-  // مسار التسجيل الجديد
+  // مسار التسجيل الجديد (لا يُحفظ على السيستم أو يسجل دخول إلا بعد إتمام التسجيل وتأكيد OTP)
   const name = String(req.body.name || '').trim().replace(/\s+/g, ' ');
   const email = String(req.body.email || '').trim().toLowerCase();
   const phone = String(req.body.phone || '').trim();
@@ -673,10 +692,9 @@ app.post('/login', authLimiter, async (req, res) => {
     if (savedFile) avatarPath = `/uploads/avatars/${savedFile}`;
   }
 
-  const newId = db.nextId('userId');
   const memberCode = generateMemberCode();
-  const newUser = {
-    id: newId,
+  const draftUser = {
+    id: 0,
     memberCode,
     name,
     email: normalizedEmail,
@@ -702,124 +720,113 @@ app.post('/login', authLimiter, async (req, res) => {
     isRealUser: true,
     blockedUsers: [],
     dailyChats: { date: new Date().toISOString().slice(0, 10), targets: [] },
-    profileViews: 1,
+    profileViews: 0,
     createdAt: new Date().toISOString()
   };
 
-  db.state.registeredUsers.unshift(newUser);
-  db.state.userOverrides[newId] = {
-    verified: false,
-    emailVerified: false,
-    phoneVerified: false,
-    kycStatus: 'unverified',
-    isVip: false,
-    isBanned: false
-  };
-
+  if (!db.state.pendingRegistrations) db.state.pendingRegistrations = {};
+  const regKey = crypto.randomBytes(16).toString('hex');
   const otpCode = sec.generateOtpCode();
-  db.state.otpCodes[newId] = {
-    codeHash: sec.sha256(otpCode),
-    expiresAt: Date.now() + 10 * 60 * 1000,
-    attempts: 0,
-    demoPreview: !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true' ? otpCode : null
+
+  db.state.pendingRegistrations[regKey] = {
+    draftUser,
+    otp: {
+      codeHash: sec.sha256(otpCode),
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      attempts: 0
+    },
+    expiresAt: Date.now() + 30 * 60 * 1000
   };
 
-  // إرسال رمز التحقق في الخلفية عبر الإيميل وواتساب دون تعطيل التسجيل
   Promise.allSettled([
     sendOtpEmail(normalizedEmail, otpCode, name),
     sendOtpWhatsApp(normalizedPhone, otpCode, name)
-  ])
-    .then(([emailRes, waRes]) => {
-      const emailOk = emailRes.status === 'fulfilled' && Boolean(emailRes.value);
-      const waOk = waRes.status === 'fulfilled' && Boolean(waRes.value?.sent);
-      if (!emailOk && !waOk && db.state.otpCodes[newId] && (!IS_PROD || process.env.ALLOW_DEMO_OTP === 'true')) {
-        db.state.otpCodes[newId].demoPreview = otpCode;
-        db.saveDatabase();
-      }
-    })
-    .catch(err => console.error('Background OTP delivery error:', err.message));
+  ]).catch(err => console.error('Background OTP delivery error:', err.message));
 
   db.saveDatabase();
-  db.syncUserToMySQL(newUser);
-  db.logUserLogin(newUser, req.ip, 'register');
 
-  const token = sec.signToken({ uid: newId }, RUNTIME_SESSION_SECRET, 7 * 86400);
-  setSignedCookie(req, res, SESSION_COOKIE, token, 7 * 86400);
-  return res.redirect('/kyc?welcome=1&code=' + encodeURIComponent(memberCode));
+  const pendingToken = sec.signToken({ regKey }, RUNTIME_SESSION_SECRET, 1800);
+  setSignedCookie(req, res, PENDING_REG_COOKIE, pendingToken, 1800);
+  return res.redirect('/kyc?pending=1&code=' + encodeURIComponent(memberCode));
 });
 
 app.post('/logout', (req, res) => {
   clearAuthCookie(req, res, SESSION_COOKIE);
+  clearAuthCookie(req, res, PENDING_REG_COOKIE);
   res.redirect('/login');
 });
 
 app.get('/logout', (req, res) => {
   clearAuthCookie(req, res, SESSION_COOKIE);
+  clearAuthCookie(req, res, PENDING_REG_COOKIE);
   res.redirect('/login');
 });
 
-app.post('/api/otp/request', requireAuth, authLimiter, async (req, res) => {
-  const rawChannel = String(req.body.channel || 'demo').toLowerCase();
-  const channel = ['email', 'whatsapp', 'phone', 'demo'].includes(rawChannel) ? rawChannel : 'demo';
+app.post('/api/otp/request', authLimiter, async (req, res) => {
+  if (!req.user && !req.pendingReg) {
+    return res.status(401).json({ ok: false, error: 'يرجى بدء التسجيل أو تسجيل الدخول أولاً.' });
+  }
+
+  const rawChannel = String(req.body.channel || 'whatsapp').toLowerCase();
+  const channel = ['email', 'whatsapp', 'phone'].includes(rawChannel) ? rawChannel : 'whatsapp';
   const code = sec.generateOtpCode();
-  const canShowDemo = !IS_PROD || process.env.ALLOW_DEMO_OTP === 'true';
+
+  const targetName = req.user ? req.user.name : req.pendingReg.entry.draftUser.name;
+  const targetEmail = req.user ? req.user.email : req.pendingReg.entry.draftUser.email;
+  const targetPhone = req.user ? req.user.phone : req.pendingReg.entry.draftUser.phone;
 
   let emailSent = false;
   let waSent = false;
   let waError = null;
 
   if (channel === 'email') {
-    emailSent = await sendOtpEmail(req.user.email, code, req.user.name);
-  } else if (channel === 'whatsapp' || channel === 'phone') {
-    const waRes = await sendOtpWhatsApp(req.user.phone, code, req.user.name);
+    emailSent = await sendOtpEmail(targetEmail, code, targetName);
+  } else {
+    const waRes = await sendOtpWhatsApp(targetPhone, code, targetName);
     waSent = Boolean(waRes?.sent);
     waError = waRes?.error || null;
   }
 
-  const delivered = emailSent || waSent;
-
-  db.state.otpCodes[req.user.id] = {
+  const otpRecord = {
     codeHash: sec.sha256(code),
     expiresAt: Date.now() + 10 * 60 * 1000,
-    attempts: 0,
-    demoPreview: canShowDemo && (!delivered || channel === 'demo') ? code : null
+    attempts: 0
   };
+
+  if (req.user) {
+    db.state.otpCodes[req.user.id] = otpRecord;
+  } else if (req.pendingReg) {
+    req.pendingReg.entry.otp = otpRecord;
+  }
   db.saveDatabase();
 
   if (channel === 'email') {
     return res.json({
-      ok: emailSent || canShowDemo,
+      ok: emailSent,
       emailSent,
       message: emailSent
-        ? `تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني: ${req.user.email}`
-        : `تعذر الإرسال عبر Gmail Webhook (راجع GMAIL_WEBHOOK_URL على Railway).${canShowDemo ? ` الرمز التجريبي الحالي: ${code}` : ''}`,
-      demoCode: canShowDemo && !emailSent ? code : null
+        ? `تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني: ${targetEmail}`
+        : 'تعذر الإرسال عبر البريد الإلكتروني حالياً، يرجى التحقق من إعدادات الإرسال والمحاولة مرة أخرى.'
     });
   }
 
-  if (channel === 'whatsapp' || channel === 'phone') {
-    return res.json({
-      ok: waSent || canShowDemo,
-      whatsappSent: waSent,
-      message: waSent
-        ? `تم إرسال رمز التحقق تلقائياً عبر واتساب إلى الرقم: ${req.user.phone}`
-        : `تعذر الإرسال التلقائي عبر واتساب (${waError || 'راجع إعدادات Green-API على Railway'}).${canShowDemo ? ` الرمز التجريبي الحالي: ${code}` : ''}`,
-      demoCode: canShowDemo && !waSent ? code : null
-    });
-  }
-
-  res.json({
-    ok: true,
-    emailSent: false,
-    whatsappSent: false,
-    message: `تم تحديث رمز التحقق التجريبي بنجاح: ${code}`,
-    demoCode: canShowDemo ? code : null
+  return res.json({
+    ok: waSent,
+    whatsappSent: waSent,
+    message: waSent
+      ? `تم إرسال رمز التحقق تلقائياً عبر واتساب إلى الرقم: ${targetPhone}`
+      : `تعذر الإرسال التلقائي عبر واتساب (${waError || 'يرجى التحقق من إعدادات بوابة واتساب'}).`
   });
 });
 
-app.post('/api/otp/verify', requireAuth, authLimiter, (req, res) => {
+app.post('/api/otp/verify', authLimiter, (req, res) => {
+  if (!req.user && !req.pendingReg) {
+    return res.status(401).json({ ok: false, error: 'انتهت جلسة التسجيل أو الدخول، يرجى المحاولة مرة أخرى.' });
+  }
+
   const entered = String(req.body.code || '').trim();
-  const record = db.state.otpCodes[req.user.id];
+  const record = req.user ? db.state.otpCodes[req.user.id] : req.pendingReg.entry.otp;
+
   if (!record || Date.now() > record.expiresAt) {
     return res.status(400).json({ ok: false, error: 'انتهت صلاحية الرمز أو لم يُطلب بعد. اضغط إعادة إرسال.' });
   }
@@ -832,16 +839,68 @@ app.post('/api/otp/verify', requireAuth, authLimiter, (req, res) => {
     return res.status(400).json({ ok: false, error: 'رمز التحقق غير صحيح.' });
   }
 
-  delete db.state.otpCodes[req.user.id];
-  applyUserUpdate(req.user.id, { emailVerified: true, phoneVerified: true });
+  if (req.user) {
+    delete db.state.otpCodes[req.user.id];
+    applyUserUpdate(req.user.id, { emailVerified: true, phoneVerified: true });
+    db.saveDatabase();
+    return res.json({ ok: true, message: 'تم تأكيد رمز التحقق بنجاح!' });
+  }
+
+  // إتمام التسجيل وحفظ الحساب على السيستم بعد تأكيد OTP بنجاح
+  const draft = { ...req.pendingReg.entry.draftUser };
+  const allUsers = db.getAllUsers();
+  const dupEmail = allUsers.find(u => u.email && String(u.email).toLowerCase() === draft.email);
+  const dupPhone = allUsers.find(u => u.phone && String(u.phone) === draft.phone);
+  if (dupEmail || dupPhone) {
+    delete db.state.pendingRegistrations[req.pendingReg.regKey];
+    clearAuthCookie(req, res, PENDING_REG_COOKIE);
+    db.saveDatabase();
+    return res.status(400).json({ ok: false, error: 'تم تسجيل هذا البريد أو الهاتف مسبقاً.' });
+  }
+
+  const newId = db.nextId('userId');
+  const finalizedUser = {
+    ...draft,
+    id: newId,
+    emailVerified: true,
+    phoneVerified: true,
+    profileViews: 1,
+    createdAt: new Date().toISOString()
+  };
+
+  db.state.registeredUsers.unshift(finalizedUser);
+  db.state.userOverrides[newId] = {
+    verified: false,
+    emailVerified: true,
+    phoneVerified: true,
+    kycStatus: 'unverified',
+    isVip: false,
+    isBanned: false
+  };
+  delete db.state.pendingRegistrations[req.pendingReg.regKey];
   db.saveDatabase();
-  res.json({ ok: true, message: 'تم تأكيد رمز التحقق بنجاح!' });
+  db.syncUserToMySQL(finalizedUser);
+  db.logUserLogin(finalizedUser, req.ip, 'register');
+
+  clearAuthCookie(req, res, PENDING_REG_COOKIE);
+  const sessionToken = sec.signToken({ uid: newId }, RUNTIME_SESSION_SECRET, 7 * 86400);
+  setSignedCookie(req, res, SESSION_COOKIE, sessionToken, 7 * 86400);
+
+  return res.json({
+    ok: true,
+    message: 'تم إتمام التسجيل وتأكيد الحساب بنجاح! جاري تحويلك...',
+    redirectTo: '/kyc?welcome=1&code=' + encodeURIComponent(finalizedUser.memberCode)
+  });
 });
 
 // ==========================================
 // 5. الرئيسية والبحث والفلاتر المتقدمة (/)
 // ==========================================
 app.get('/', (req, res) => {
+  if (!req.user) {
+    return res.redirect('/login');
+  }
+
   const viewer = req.user;
   const allUsers = db.getAllUsers().filter(u => !u.isBanned);
 
@@ -1123,17 +1182,25 @@ app.post('/profile/:id/report', requireAuth, (req, res) => {
 // ==========================================
 // 8. توثيق الهوية الرسمي (KYC + الرقم القومي + OTP)
 // ==========================================
-app.get('/kyc', requireAuth, (req, res) => {
-  const latestKyc = db.state.kycRequests
-    .filter(k => Number(k.userId) === Number(req.user.id))
-    .sort((a, b) => b.id - a.id)[0] || null;
-  const otpInfo = db.state.otpCodes[req.user.id] || null;
+app.get('/kyc', (req, res) => {
+  if (!req.user && !req.pendingReg) {
+    return res.redirect('/login?error=' + encodeURIComponent('يرجى تسجيل الدخول أو إتمام خطوات التسجيل أولاً.'));
+  }
+
+  const activeUser = req.user || req.pendingReg.entry.draftUser;
+  const latestKyc = req.user
+    ? db.state.kycRequests
+        .filter(k => Number(k.userId) === Number(req.user.id))
+        .sort((a, b) => b.id - a.id)[0] || null
+    : null;
 
   res.render('kyc', {
+    activeUser,
+    isPendingStep: Boolean(!req.user && req.pendingReg),
     latestKyc,
-    otpDemoCode: otpInfo && Date.now() < otpInfo.expiresAt ? otpInfo.demoPreview : null,
     welcome: req.query.welcome === '1',
-    newCode: req.query.code || null,
+    pendingStep: req.query.pending === '1',
+    newCode: req.query.code || activeUser.memberCode || null,
     submitted: req.query.submitted === '1',
     error: req.query.error || null
   });
