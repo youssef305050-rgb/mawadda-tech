@@ -40,8 +40,8 @@
       <div id="otpStatus" class="alert" style="display:none;margin-bottom:12px;"></div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
-        <button type="button" class="btn btn-primary" id="btnOtpWhatsApp">إرسال الرمز عبر واتساب</button>
-        <button type="button" class="btn btn-outline" id="btnOtpEmail">إرسال الرمز إلى البريد الإلكتروني</button>
+        <button type="button" class="btn btn-primary" id="btnOtpWhatsApp" data-default-label="إرسال الرمز عبر واتساب">إرسال الرمز عبر واتساب</button>
+        <button type="button" class="btn btn-outline" id="btnOtpEmail" data-default-label="إرسال الرمز إلى البريد الإلكتروني">إرسال الرمز إلى البريد الإلكتروني</button>
       </div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
@@ -120,12 +120,32 @@
       const kycDocsSection = document.getElementById('kycDocsSection');
       const statusEl = document.getElementById('otpStatus');
       const otpInput = document.getElementById('otpInput');
+      const btnWa = document.getElementById('btnOtpWhatsApp');
+      const btnEm = document.getElementById('btnOtpEmail');
 
       function showStatus(msg, isErr) {
         if (!statusEl) return;
         statusEl.textContent = msg;
         statusEl.className = 'alert ' + (isErr ? 'alert-err' : 'alert-ok');
         statusEl.style.display = 'block';
+      }
+
+      function startCooldown(btn, seconds) {
+        if (!btn) return;
+        let rem = seconds;
+        const baseText = btn.dataset.defaultLabel || btn.textContent;
+        btn.disabled = true;
+        btn.textContent = `${baseText} (${rem}ث)`;
+        const timer = setInterval(() => {
+          rem -= 1;
+          if (rem <= 0) {
+            clearInterval(timer);
+            btn.disabled = false;
+            btn.textContent = baseText;
+          } else {
+            btn.textContent = `${baseText} (${rem}ث)`;
+          }
+        }, 1000);
       }
 
       function advanceToNextStep(redirectTo) {
@@ -140,9 +160,10 @@
         }, 450);
       }
 
-      async function requestOtp(channel) {
+      async function requestOtp(channel, triggerBtn) {
         try {
           showStatus('جاري إرسال رمز التحقق...', false);
+          startCooldown(triggerBtn, 60);
           const res = await fetch('/api/otp/request', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -158,8 +179,8 @@
         }
       }
 
-      document.getElementById('btnOtpWhatsApp')?.addEventListener('click', () => requestOtp('whatsapp'));
-      document.getElementById('btnOtpEmail')?.addEventListener('click', () => requestOtp('email'));
+      btnWa?.addEventListener('click', () => requestOtp('whatsapp', btnWa));
+      btnEm?.addEventListener('click', () => requestOtp('email', btnEm));
 
       document.getElementById('btnOtpVerify')?.addEventListener('click', async () => {
         const code = (otpInput?.value || '').trim();

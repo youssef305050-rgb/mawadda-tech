@@ -491,6 +491,9 @@ async function generateDemoUserReply(partner, senderUser, conversationMsgs, late
     content: decryptMsg(m)
   }));
 
+  const q = partner.quiz || {};
+  const prefs = partner.preferences || {};
+
   const personaSystem = `أنت تتقمص شخصية "${partner.name}" في محادثة نصية طبيعية وواقعية على منصة مودة تك.
 بيانات الشخصية:
 - الاسم: ${partner.name}
@@ -500,7 +503,10 @@ async function generateDemoUserReply(partner, senderUser, conversationMsgs, late
 - الوظيفة: ${partner.job}
 - التعليم: ${partner.education || 'جامعي'}
 - الحالة الاجتماعية: ${partner.maritalStatus || 'أعزب / عزباء'}
+- المستوى المادي المذكور: ${partner.incomeTier || 'متوسط'}
 - نبذة شخصية: ${partner.bio || ''}
+- تفضيلات أسلوب الحياة والأسرة: نمط الحياة (${prefs.lifestyle || 'متوازن'})، الطموح (${prefs.ambition || 'متوسط'})، الطابع الأسري (${prefs.family || 'تقليدي'}).
+- ملامح من إجابات التوافق: الالتزام الديني (${q.religiousCommitment || 'متوازن'})، السكن (${q.housing || 'مستقل'})، الموقف من المهر والتكاليف (${q.mahrView || 'متوازن'}).
 
 تعليمات مهمة جداً:
 - تكلم بلهجة عربية طبيعية ومهذبة ومحترمة تناسب شخصيتك وخلفيتك.
@@ -512,7 +518,7 @@ async function generateDemoUserReply(partner, senderUser, conversationMsgs, late
       { role: 'system', content: personaSystem },
       ...recentHistory
     ],
-    260
+    280
   );
 
   if (aiReply) return aiReply;
@@ -884,7 +890,7 @@ app.post('/api/otp/verify', authLimiter, (req, res) => {
   const draft = { ...req.pendingReg.entry.draftUser };
   const allUsers = db.getAllUsers();
   const dupEmail = allUsers.find(u => u.email && String(u.email).trim().toLowerCase() === draft.email);
-  const dupPhone = allUsers.find(u => u.phone && String(u.phone).trim() === draft.phone);
+  const dupPhone = allUsers.find(u => u.phone && String(u.phone) === draft.phone);
   if (dupEmail || dupPhone) {
     delete db.state.pendingRegistrations[req.pendingReg.regKey];
     clearAuthCookie(req, res, PENDING_REG_COOKIE);

@@ -31,10 +31,10 @@
 
   <div class="ai-msgs" id="aiMsgs">
     <% if (!currentUser) { %>
-      <div class="ai-bubble assistant">أهلاً بك! سجّل دخولك لتفعيل المستشار الذكي ومساعدتك في أي سؤال أو موضوع تحتاجه.</div>
+      <div class="ai-bubble assistant" style="white-space:pre-wrap;">أهلاً بك! سجّل دخولك لتفعيل المستشار الذكي ومساعدتك في أي سؤال أو موضوع تحتاجه.</div>
       <a href="/login" class="btn btn-primary btn-sm" style="align-self:center;margin-top:6px;">تسجيل الدخول</a>
     <% } else { %>
-      <div class="ai-bubble assistant">أهلاً <%= currentUser.name.split(' ')[0] %>! اسألني في أي شيء تحتاجه: برمجة، دراسة، تنظيم، كتابة، أو أي استفسار عام.</div>
+      <div class="ai-bubble assistant" style="white-space:pre-wrap;">أهلاً <%= currentUser.name.split(' ')[0] %>! اسألني في أي شيء تحتاجه: برمجة، دراسة، تنظيم، كتابة، أو أي استفسار عام.</div>
     <% } %>
   </div>
 
@@ -63,6 +63,8 @@
     function addBubble(role, text, recs) {
       const div = document.createElement('div');
       div.className = 'ai-bubble ' + (role === 'user' ? 'user' : 'assistant');
+      div.style.whiteSpace = 'pre-wrap';
+      div.style.wordBreak = 'break-word';
       div.textContent = text;
       if (Array.isArray(recs) && recs.length) {
         const wrap = document.createElement('div');

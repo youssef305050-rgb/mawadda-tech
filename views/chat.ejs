@@ -19,6 +19,7 @@
     .msg-row.other .msg-bubble { background:#fff; color:var(--text); border:1px solid var(--border); border-bottom-left-radius:4px; }
     .msg-bubble.flagged { border:1px solid var(--danger) !important; }
     .msg-meta { font-size:.72rem; color:var(--muted); margin-top:3px; display:flex; gap:6px; align-items:center; }
+    .typing-row { align-self:flex-end; font-size:.8rem; color:var(--muted); background:#fff; border:1px solid var(--border); padding:6px 12px; border-radius:12px; display:none; }
     .chat-foot { display:flex; gap:8px; padding:12px; border-top:1px solid var(--border); background:#fff; }
     .chat-foot input { flex:1; padding:10px 13px; border:1px solid var(--border); border-radius:10px; outline:none; }
     .chat-foot input:focus { border-color:var(--primary-2); }
@@ -74,6 +75,7 @@
             </div>
           </div>
         <% }) %>
+        <div class="typing-row" id="typingIndicator"><%= partner.name %> يكتب الآن...</div>
       </div>
 
       <form class="chat-foot" id="chatForm">
@@ -92,10 +94,20 @@
       const input = document.getElementById('chatInput');
       const sendBtn = document.getElementById('chatSendBtn');
       const warnBox = document.getElementById('modWarning');
+      const typingEl = document.getElementById('typingIndicator');
       const seen = new Set();
 
       document.querySelectorAll('.msg-row[data-id]').forEach(el => seen.add(String(el.dataset.id)));
       body.scrollTop = body.scrollHeight;
+
+      function setTyping(visible) {
+        if (!typingEl) return;
+        typingEl.style.display = visible ? 'block' : 'none';
+        if (visible) {
+          body.appendChild(typingEl);
+          body.scrollTop = body.scrollHeight;
+        }
+      }
 
       function appendMsg(m) {
         if (!m) return;
@@ -127,7 +139,11 @@
 
         row.appendChild(bub);
         row.appendChild(meta);
-        body.appendChild(row);
+        if (typingEl && typingEl.parentNode === body) {
+          body.insertBefore(row, typingEl);
+        } else {
+          body.appendChild(row);
+        }
         body.scrollTop = body.scrollHeight;
       }
 
@@ -136,6 +152,7 @@
         const text = input.value.trim();
         if (!text) return;
         sendBtn.disabled = true;
+        setTyping(true);
         try {
           const res = await fetch('/api/user-chat/' + partnerId, {
             method: 'POST',
@@ -161,6 +178,7 @@
           warnBox.style.display = 'block';
           warnBox.textContent = 'تعذر الاتصال بالخادم.';
         } finally {
+          setTyping(false);
           sendBtn.disabled = false;
           input.focus();
         }
