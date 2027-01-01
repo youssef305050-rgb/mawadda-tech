@@ -27,14 +27,14 @@
     <div class="card" style="padding:20px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <h2 style="margin:0;font-size:1.1rem;color:var(--primary);">1. تأكيد البريد والهاتف (OTP)</h2>
-        <% if (currentUser && currentUser.emailVerified) { %>
+        <% if (currentUser && (currentUser.emailVerified || currentUser.phoneVerified)) { %>
           <span class="badge badge-ok">مؤكد ✓</span>
         <% } else { %>
           <span class="badge badge-warn">غير مؤكد بعد</span>
         <% } %>
       </div>
 
-      <p class="muted" style="margin:0 0 12px;">اضغط لتوليد رمز تحقق جديد أو إرساله إلى بريدك الإلكتروني، ثم أدخل الرمز المكوّن من 6 أرقام لتفعيل التحقق من حسابك.</p>
+      <p class="muted" style="margin:0 0 12px;">اضغط لإرسال رمز التحقق تلقائياً إلى <strong>واتساب</strong> هاتفك أو إلى <strong>بريدك الإلكتروني</strong>، ثم أدخل الرمز المكوّن من 6 أرقام لتفعيل التحقق من حسابك.</p>
 
       <div id="otpDemoBox" class="alert alert-warn" style="display:<%= otpDemoCode ? 'block' : 'none' %>;margin-bottom:12px;">
         رمز التحقق الحالي (محاكاة جامعية): <strong><%= otpDemoCode || '' %></strong>
@@ -42,8 +42,9 @@
       <div id="otpStatus" class="alert" style="display:none;margin-bottom:12px;"></div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+        <button type="button" class="btn btn-primary" id="btnOtpWhatsApp">إرسال الرمز عبر واتساب</button>
+        <button type="button" class="btn btn-outline" id="btnOtpEmail">إرسال الرمز إلى البريد الإلكتروني</button>
         <button type="button" class="btn btn-outline" id="btnOtpDemo">توليد رمز تجريبي جديد</button>
-        <button type="button" class="btn btn-primary" id="btnOtpEmail">إرسال الرمز إلى البريد الإلكتروني</button>
       </div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
@@ -113,6 +114,7 @@
     (function () {
       const demoBox = document.getElementById('otpDemoBox');
       const statusEl = document.getElementById('otpStatus');
+      const otpInput = document.getElementById('otpInput');
 
       function showStatus(msg, isErr) {
         if (!statusEl) return;
@@ -123,6 +125,7 @@
 
       async function requestOtp(channel) {
         try {
+          showStatus('جاري إرسال رمز التحقق...', false);
           const res = await fetch('/api/otp/request', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -136,16 +139,18 @@
           if (data.message) {
             showStatus(data.message, !data.ok);
           }
+          if (otpInput) otpInput.focus();
         } catch (e) {
           showStatus('حدث خطأ أثناء طلب الرمز، يرجى المحاولة مرة أخرى.', true);
         }
       }
 
-      document.getElementById('btnOtpDemo')?.addEventListener('click', () => requestOtp('demo'));
+      document.getElementById('btnOtpWhatsApp')?.addEventListener('click', () => requestOtp('whatsapp'));
       document.getElementById('btnOtpEmail')?.addEventListener('click', () => requestOtp('email'));
+      document.getElementById('btnOtpDemo')?.addEventListener('click', () => requestOtp('demo'));
 
       document.getElementById('btnOtpVerify')?.addEventListener('click', async () => {
-        const code = (document.getElementById('otpInput').value || '').trim();
+        const code = (otpInput?.value || '').trim();
         if (!code) { showStatus('يرجى إدخال رمز OTP أولاً.', true); return; }
         try {
           const res = await fetch('/api/otp/verify', {
