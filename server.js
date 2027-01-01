@@ -459,8 +459,57 @@ app.use((req, res, next) => {
 });
 
 // ==========================================
-// 3. تكامل الذكاء الاصطناعي (Groq + Fail-Closed للإيصالات)
+// 3. تكامل الذكاء الاصطناعي (Groq ديناميكي + Fail-Closed للإيصالات)
 // ==========================================
+let cachedGroqModel = null;
+let cachedGroqModelAt = 0;
+
+async function resolveWorkingGroqModel(apiKey) {
+  const now = Date.now();
+  if (cachedGroqModel && now - cachedGroqModelAt < 60 * 60 * 1000) {
+    return cachedGroqModel;
+  }
+
+  const preferredModels = [
+    (process.env.GROQ_MODEL || '').trim(),
+    'llama-3.3-70b-versatile',
+    'llama-3.1-8b-instant',
+    'gemma2-9b-it',
+    'mixtral-8x7b-32768'
+  ].filter(Boolean);
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` }
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const availableIds = new Set((json?.data || []).map(m => m.id));
+      for (const candidate of preferredModels) {
+        if (availableIds.has(candidate)) {
+          cachedGroqModel = candidate;
+          cachedGroqModelAt = now;
+          console.log('✅ Selected active Groq model:', candidate);
+          return candidate;
+        }
+      }
+      const fallbackModel = (json?.data || []).find(
+        m => m.id && !/whisper|tts|guard|vision|distil-whisper/i.test(m.id)
+      );
+      if (fallbackModel?.id) {
+        cachedGroqModel = fallbackModel.id;
+        cachedGroqModelAt = now;
+        console.log('✅ Auto-detected Groq model:', fallbackModel.id);
+        return fallbackModel.id;
+      }
+    }
+  } catch (err) {
+    console.warn('⚠️ Failed to fetch Groq models list:', err.message);
+  }
+
+  return preferredModels[0] || 'llama-3.1-8b-instant';
+}
+
 async function callGroqChat(messages, maxTokens = 550) {
   const apiKey = (process.env.GROQ_API_KEY || '').trim();
   if (!apiKey) {
@@ -468,8 +517,11 @@ async function callGroqChat(messages, maxTokens = 550) {
     return null;
   }
 
-  const models = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
-  for (const model of models) {
+  const activeModel = await resolveWorkingGroqModel(apiKey);
+  const modelsToTry = [activeModel, 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant']
+    .filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+
+  for (const model of modelsToTry) {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 14000);
@@ -492,6 +544,10 @@ async function callGroqChat(messages, maxTokens = 550) {
       if (!response.ok) {
         const errBody = await response.text();
         console.error(`❌ Groq API error (${model}) [Status ${response.status}]:`, errBody.slice(0, 300));
+        if (response.status === 404 && cachedGroqModel === model) {
+          cachedGroqModel = null;
+          cachedGroqModelAt = 0;
+        }
         continue;
       }
 
